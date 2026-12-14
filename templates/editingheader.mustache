@@ -1,0 +1,41 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_waypoint/editingheader
+
+    Banner shown above the course editor, so that teachers see the course as learners do.
+
+    Context variables required for this template:
+    * cssvariables - the CSS custom properties of the course
+    * branding - the colours and the banner of the course
+    * coursename - the course name
+
+    Example context (json):
+    {
+        "cssvariables": "--waypoint-accent: #4338CA",
+        "coursename": "Introduction to data science",
+        "branding": {"bannerurl": null, "bannerheight": "normal", "bannerposition": "center"}
+    }
+}}
+<div class="format-waypoint format-waypoint-editing" style="{{cssvariables}}" data-region="format-waypoint-editing">
+    {{#branding.bannerurl}}
+    <div class="waypoint-banner waypoint-banner-{{branding.bannerheight}}" style="background-image: url('{{branding.bannerurl}}'); background-position: {{branding.bannerposition}};" aria-hidden="true"></div>
+    {{/branding.bannerurl}}
+    <div class="waypoint-editing-band">
+        <span class="waypoint-editing-title">{{coursename}}</span>
+    </div>
+</div>

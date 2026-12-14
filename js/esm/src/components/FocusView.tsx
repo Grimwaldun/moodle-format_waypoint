@@ -1,0 +1,142 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Focus mode: the activities of one step, one at a time.
+ *
+ * Moving from one activity to the next inside the activities themselves is handled by the core linear navigation.
+ *
+ * @module     format_waypoint/components/FocusView
+ * @copyright  2026 Waypoint contributors
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {useState} from 'react';
+import {useStrings} from '../common/strings';
+import type {Activity, Step} from '../common/types';
+import ActivityList from './ActivityList';
+import Icon from './Icon';
+
+interface FocusViewProps {
+    step: Step;
+    nextStep: Step | null;
+    backurl: string;
+}
+
+/**
+ * Index of the activity shown first: the next activity to do, otherwise the first incomplete one.
+ *
+ * @param activities the activities of the step
+ * @returns the index
+ */
+export function initialIndex(activities: Activity[]): number {
+    const next = activities.findIndex((activity) => activity.next);
+    if (next >= 0) {
+        return next;
+    }
+    const incomplete = activities.findIndex((activity) => activity.tracked && activity.completion !== 'complete');
+    return incomplete >= 0 ? incomplete : 0;
+}
+
+/**
+ * Renders the focus mode of a step.
+ */
+export default function FocusView({step, nextStep, backurl}: FocusViewProps) {
+    const t = useStrings();
+    const [index, setIndex] = useState(() => initialIndex(step.activities));
+    const activity = step.activities[index] ?? null;
+    const isLast = index >= step.activities.length - 1;
+
+    return (
+        <div className="waypoint-focus" data-region="waypoint-focus">
+            <header className="waypoint-focus-header">
+                <a className="waypoint-secondary-button" href={backurl} data-action="waypoint-focus-back">
+                    <Icon name="arrow-left" />
+                    {t('ui:focusback')}
+                </a>
+                <div className="waypoint-focus-title">
+                    <span className="waypoint-kicker">{t('ui:stepof', step.number)}</span>
+                    <h2 className="waypoint-section-title">{step.name}</h2>
+                    <ol className="waypoint-segments" aria-label={t('ui:stepcompletion',
+                        {name: step.name, percentage: step.percentage})}>
+                        {step.activities.map((item, position) => (
+                            <li
+                                key={item.id}
+                                className={`waypoint-segment waypoint-segment-${item.completion}${position === index
+                                    ? ' waypoint-segment-selected' : ''}`}
+                            />
+                        ))}
+                    </ol>
+                </div>
+            </header>
+            <div className="waypoint-focus-body">
+                <nav className="waypoint-focus-outline" aria-label={step.name}>
+                    <ActivityList activities={step.activities} onSelect={setIndex} selected={index} />
+                </nav>
+                <main className="waypoint-focus-main">
+                    {activity ? (
+                        <article className="waypoint-focus-card" data-region="waypoint-focus-activity" aria-live="polite">
+                            <span className="waypoint-chip">{activity.modfullname}</span>
+                            <h3 className="waypoint-focus-activity-name">{activity.name}</h3>
+                            <p className="waypoint-focus-state">
+                                {activity.completion === 'complete' && t('ui:completed')}
+                                {activity.completion === 'incomplete' && t('ui:todo')}
+                                {activity.completion === 'failed' && t('ui:failed')}
+                                {!activity.available && ` ${t('ui:availabilitynote')}`}
+                            </p>
+                            {activity.url && (
+                                <a className="waypoint-primary-button" href={activity.url} data-action="waypoint-open-activity">
+                                    {t('ui:openactivity')}
+                                    <Icon name="arrow-right" />
+                                </a>
+                            )}
+                        </article>
+                    ) : (
+                        <p className="waypoint-empty">{t('ui:noactivities')}</p>
+                    )}
+                </main>
+            </div>
+            <footer className="waypoint-focus-footer">
+                <button
+                    type="button"
+                    className="waypoint-secondary-button"
+                    onClick={() => setIndex(Math.max(0, index - 1))}
+                    disabled={index === 0}
+                    data-action="waypoint-focus-previous"
+                >
+                    <Icon name="arrow-left" />
+                    {t('ui:focusprevious')}
+                </button>
+                {isLast && nextStep && nextStep.status !== 'locked' ? (
+                    <a className="waypoint-primary-button" href={nextStep.focusurl} data-action="waypoint-focus-nextstep">
+                        {t('ui:openstep', nextStep.name)}
+                        <Icon name="arrow-right" />
+                    </a>
+                ) : (
+                    <button
+                        type="button"
+                        className="waypoint-primary-button"
+                        onClick={() => setIndex(Math.min(step.activities.length - 1, index + 1))}
+                        disabled={isLast}
+                        data-action="waypoint-focus-next"
+                    >
+                        {t('ui:focusnext')}
+                        <Icon name="arrow-right" />
+                    </button>
+                )}
+            </footer>
+        </div>
+    );
+}

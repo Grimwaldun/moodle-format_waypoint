@@ -1,0 +1,50 @@
+{
+  "Pathway": {
+    "eject": "risky",
+    "wrap": "safe"
+  },
+  "components/ActivityList": {
+    "eject": "safe",
+    "wrap": "safe"
+  },
+  "components/BadgesPanel": {
+    "eject": "safe",
+    "wrap": "safe"
+  },
+  "components/Banner": {
+    "eject": "safe",
+    "wrap": "safe"
+  },
+  "components/CurrentStep": {
+    "eject": "safe",
+    "wrap": "safe"
+  },
+  "components/FocusView": {
+    "eject": "risky",
+    "wrap": "safe"
+  },
+  "components/Hero": {
+    "eject": "safe",
+    "wrap": "safe"
+  },
+  "components/Icon": {
+    "eject": "safe",
+    "wrap": "safe"
+  },
+  "components/ProgressRing": {
+    "eject": "safe",
+    "wrap": "safe"
+  },
+  "components/StepCard": {
+    "eject": "safe",
+    "wrap": "safe"
+  },
+  "components/StepMap": {
+    "eject": "risky",
+    "wrap": "safe"
+  },
+  "components/TeacherInsights": {
+    "eject": "safe",
+    "wrap": "safe"
+  }
+}

@@ -1,0 +1,135 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_waypoint/pathway
+
+    Mount point of the learning path React component.
+
+    The server-side rendering inside the mount point is shown until the component is mounted,
+    and to the browsers without JavaScript. React replaces it once mounted.
+
+    Classes required for JS:
+    * none
+
+    Data attributes required for JS:
+    * data-react-component, data-react-props
+
+    Context variables required for this template:
+    * component - the React component specifier
+    * props - the JSON encoded props
+    * cssvariables - the CSS custom properties of the course
+    * data - the props, as an object
+    * hasbanner - whether a banner image is shown
+    * focus - whether the focus mode is shown
+    * focusstep - the step shown in focus mode
+    * progresswidth - the width of the progress bar
+    * str - the strings of the server-side rendering
+
+    Example context (json):
+    {
+        "component": "@moodle/lms/format_waypoint/Pathway",
+        "props": "{}",
+        "cssvariables": "--waypoint-accent: #4338CA",
+        "hasbanner": false,
+        "focus": false,
+        "progresswidth": "50%",
+        "data": {
+            "coursename": "Introduction to data science",
+            "progress": {"completed": 3, "total": 6, "percentage": 50},
+            "resume": {"name": "Choosing a chart", "url": "#", "stepname": "Visualising data"},
+            "steps": [
+                {"id": 1, "name": "Welcome", "url": "#", "status": "done", "completed": 3, "total": 3,
+                 "activities": [{"id": 1, "name": "Why visualise?", "url": "#", "completion": "complete"}]}
+            ],
+            "badges": [{"name": "First steps", "imageurl": "#", "issued": true, "url": "#"}],
+            "branding": {"bannerurl": null},
+            "strings": {}
+        },
+        "str": {"resume": "Resume where you left off", "continue": "Continue", "pathway": "Your learning path",
+            "progress": "Progress", "badges": "Course badges"}
+    }
+}}
+<div class="format-waypoint" style="{{cssvariables}}" data-region="format-waypoint"
+    data-react-component="{{component}}" data-react-props="{{props}}">
+    <div class="format-waypoint-fallback">
+        {{#data}}
+        {{#hasbanner}}
+        <div class="waypoint-banner waypoint-banner-{{branding.bannerheight}}" style="background-image: url('{{branding.bannerurl}}'); background-position: {{branding.bannerposition}};" aria-hidden="true"></div>
+        {{/hasbanner}}
+        {{^focus}}
+        <section class="waypoint-hero" aria-label="{{str.progress}}">
+            <p class="waypoint-hero-title h3">{{coursename}}</p>
+            <div class="waypoint-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{progress.percentage}}" aria-label="{{str.progress}}">
+                <div class="waypoint-progress-bar" style="width: {{progresswidth}}"></div>
+            </div>
+            <p class="waypoint-progress-text">{{progress.percentage}} % · {{progress.completed}} / {{progress.total}}</p>
+            {{#resume}}
+            <p class="waypoint-resume">
+                <span>{{str.resume}}</span>
+                <a href="{{url}}" class="btn btn-primary" data-action="waypoint-resume">{{str.continue}} : {{name}}</a>
+            </p>
+            {{/resume}}
+        </section>
+        <section class="waypoint-steps" aria-labelledby="waypoint-steps-title">
+            <h2 id="waypoint-steps-title" class="h4">{{str.pathway}}</h2>
+            <ol class="waypoint-step-list">
+                {{#steps}}
+                <li class="waypoint-step waypoint-step-{{status}}" data-region="waypoint-step" data-status="{{status}}" data-stepid="{{id}}">
+                    <a href="{{url}}" class="waypoint-step-name">{{name}}</a>
+                    <span class="waypoint-step-meta">{{completed}} / {{total}}{{#duration}} · {{duration}}{{/duration}}</span>
+                    {{#availability}}<span class="waypoint-step-availability">{{availability}}</span>{{/availability}}
+                    {{#activities.0}}
+                    <ul class="waypoint-activities">
+                        {{#activities}}
+                        <li class="waypoint-activity waypoint-activity-{{completion}}">
+                            {{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}<span>{{name}}</span>{{/url}}
+                        </li>
+                        {{/activities}}
+                    </ul>
+                    {{/activities.0}}
+                </li>
+                {{/steps}}
+            </ol>
+        </section>
+        {{#badges.0}}
+        <section class="waypoint-badges" aria-labelledby="waypoint-badges-title">
+            <h2 id="waypoint-badges-title" class="h5">{{str.badges}}</h2>
+            <ul class="waypoint-badge-list">
+                {{#badges}}
+                <li class="waypoint-badge{{^issued}} waypoint-badge-locked{{/issued}}" data-region="waypoint-badge">
+                    <a href="{{url}}"><img src="{{imageurl}}" alt="" width="56" height="56"> <span>{{name}}</span></a>
+                </li>
+                {{/badges}}
+            </ul>
+        </section>
+        {{/badges.0}}
+        {{/focus}}
+        {{/data}}
+        {{#focusstep}}
+        <section class="waypoint-focus" aria-labelledby="waypoint-focus-title">
+            <h2 id="waypoint-focus-title" class="h4">{{name}}</h2>
+            <ol class="waypoint-activities">
+                {{#activities}}
+                <li class="waypoint-activity waypoint-activity-{{completion}}">
+                    {{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}<span>{{name}}</span>{{/url}}
+                </li>
+                {{/activities}}
+            </ol>
+        </section>
+        {{/focusstep}}
+    </div>
+</div>

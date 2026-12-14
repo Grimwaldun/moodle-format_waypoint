@@ -1,0 +1,130 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Types of the props sent by \format_waypoint\output\pathway::get_props().
+ *
+ * @module     format_waypoint/common/types
+ * @copyright  2026 Waypoint contributors
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+/** Status of a step for the current user. */
+export type StepStatus = 'done' | 'current' | 'available' | 'locked';
+
+/** Completion state of an activity for the current user. */
+export type CompletionState = 'none' | 'incomplete' | 'complete' | 'failed';
+
+/** Layout of the step map. */
+export type Layout = 'path' | 'grid';
+
+/** An activity of a step. */
+export interface Activity {
+    id: number;
+    name: string;
+    modname: string;
+    modfullname: string;
+    iconurl: string;
+    url: string | null;
+    available: boolean;
+    tracked: boolean;
+    completion: CompletionState;
+    /** Whether this is the next activity to do in the course. */
+    next: boolean;
+}
+
+/** A Moodle badge created by the format. */
+export interface Badge {
+    id: number;
+    type: 'firststep' | 'halfway' | 'finisher' | 'step';
+    sectionid: number;
+    name: string;
+    description: string;
+    imageurl: string;
+    issued: boolean;
+    dateissued: string | null;
+    /** Number of users who earned the badge. */
+    issuedcount: number;
+    url: string;
+}
+
+/** A step of the learning path. */
+export interface Step {
+    id: number;
+    number: number;
+    name: string;
+    url: string;
+    focusurl: string;
+    status: StepStatus;
+    availability: string;
+    completed: number;
+    total: number;
+    percentage: number;
+    durationminutes: number;
+    duration: string | null;
+    activities: Activity[];
+    activitycount: number;
+    badge: Badge | null;
+    /** Share of the learners who completed the step, only for the users who can follow the progress. */
+    completionrate: number | null;
+    dropoff: boolean;
+}
+
+/** The next activity to do. */
+export interface Resume {
+    cmid: number;
+    name: string;
+    modname: string;
+    iconurl: string;
+    url: string;
+    stepname: string;
+    stepnumber: number;
+    duration: string | null;
+}
+
+/** Colours and banner of the course. */
+export interface Branding {
+    accent: string;
+    accentsoft: string;
+    accentring: string;
+    accentlight: string;
+    bannercolor: string;
+    bannerurl: string | null;
+    bannerheight: 'none' | 'compact' | 'normal' | 'large';
+    bannerposition: 'center' | 'top' | 'bottom';
+}
+
+/** Language strings, already resolved by the server. */
+export type Strings = Record<string, string>;
+
+/** Props of the root component. */
+export interface PathwayProps {
+    courseid: number;
+    coursename: string;
+    layout: Layout;
+    focusmode: boolean;
+    /** Whether the user is a learner of the course, whose progress is tracked. */
+    learner: boolean;
+    progress: {completed: number; total: number; percentage: number};
+    remaining: string | null;
+    resume: Resume | null;
+    steps: Step[];
+    badges: Badge[];
+    badgesurl: string | null;
+    branding: Branding;
+    stats: {students: number; average: number} | null;
+    focus: {sectionid: number; backurl: string} | null;
+    strings: Strings;
+}

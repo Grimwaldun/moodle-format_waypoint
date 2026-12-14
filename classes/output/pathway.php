@@ -1,0 +1,458 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace format_waypoint\output;
+
+use cm_info;
+use completion_info;
+use core\context\course as context_course;
+use core\output\named_templatable;
+use core\output\renderable;
+use core\output\renderer_base;
+use core\url;
+use core_courseformat\base as course_format;
+use format_waypoint\local\badge_manager;
+use format_waypoint\local\branding;
+use format_waypoint\local\structure;
+use section_info;
+
+/**
+ * The learning path shown to the users when the course is not being edited.
+ *
+ * The page renders a React component. The same data feeds a server-side rendering which is shown
+ * until the component is mounted, and to the browsers without JavaScript.
+ *
+ * @package    format_waypoint
+ * @copyright  2026 Waypoint contributors
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class pathway implements named_templatable, renderable {
+    /** @var string The React component mounted on the page. */
+    public const COMPONENT = '@moodle/lms/format_waypoint/Pathway';
+
+    /** @var string Step whose tracked activities are all complete. */
+    public const STATUS_DONE = 'done';
+
+    /** @var string First step the user still has to work on. */
+    public const STATUS_CURRENT = 'current';
+
+    /** @var string Step the user can open. */
+    public const STATUS_AVAILABLE = 'available';
+
+    /** @var string Step the user cannot open yet. */
+    public const STATUS_LOCKED = 'locked';
+
+    /** @var string[] Language strings used by the component. */
+    protected const STRINGS = [
+        'activitiescount', 'activitycount', 'availabilitynote', 'average', 'averagelabel', 'badgeawarded',
+        'badgeearned', 'badgeearnedon', 'badgelocked',
+        'badges', 'badgesall', 'completed', 'completionrate', 'continue', 'currentstep', 'dropoff', 'dropoffdesc',
+        'failed', 'focusback', 'focusmodeopen', 'focusnext', 'focusprevious', 'layoutgrid', 'layoutpath', 'nextstep',
+        'noactivities', 'openactivity', 'openstep', 'pathway', 'progress', 'progresslabel', 'remaining', 'resume',
+        'resumetitle', 'statusavailable', 'statuscurrent', 'statusdone', 'statuslocked', 'stepcompletion', 'stepof',
+        'steps', 'studentsenrolled', 'teacherinsights', 'todo', 'viewlayout',
+    ];
+
+    /** @var array|null The computed props, cached. */
+    protected ?array $props = null;
+
+    /**
+     * Constructor.
+     *
+     * @param course_format $format the course format
+     * @param int $userid the user the path is computed for
+     * @param int|null $focussectionid the step shown in focus mode, if any
+     */
+    public function __construct(
+        /** @var course_format the course format */
+        protected readonly course_format $format,
+        /** @var int the user the path is computed for */
+        protected readonly int $userid,
+        /** @var int|null the step shown in focus mode */
+        protected readonly ?int $focussectionid = null,
+    ) {
+    }
+
+    #[\Override]
+    public function get_template_name(renderer_base $renderer): string {
+        return 'format_waypoint/pathway';
+    }
+
+    #[\Override]
+    public function export_for_template(renderer_base $output): array {
+        $props = $this->get_props();
+        $branding = new branding($this->format);
+        return [
+            'component' => self::COMPONENT,
+            'props' => json_encode($props, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            'cssvariables' => $branding->get_css_variables(),
+            'data' => $props,
+            'hasbanner' => !empty($props['branding']['bannerurl']),
+            'focus' => $props['focus'] !== null,
+            'focusstep' => $this->get_focus_step($props),
+            'progresswidth' => $props['progress']['percentage'] . '%',
+            'str' => [
+                'badges' => $props['strings']['ui:badges'],
+                'continue' => $props['strings']['ui:continue'],
+                'pathway' => $props['strings']['ui:pathway'],
+                'progress' => $props['strings']['ui:progress'],
+                'resume' => $props['strings']['ui:resume'],
+            ],
+        ];
+    }
+
+    /**
+     * The step displayed in focus mode, for the server-side rendering.
+     *
+     * @param array $props the component props
+     * @return array|null
+     */
+    protected function get_focus_step(array $props): ?array {
+        if ($props['focus'] === null) {
+            return null;
+        }
+        foreach ($props['steps'] as $step) {
+            if ($step['id'] === $props['focus']['sectionid']) {
+                return $step;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The props of the React component.
+     *
+     * @return array
+     */
+    public function get_props(): array {
+        if ($this->props !== null) {
+            return $this->props;
+        }
+
+        $course = $this->format->get_course();
+        $context = context_course::instance($course->id);
+        $modinfo = get_fast_modinfo($course, $this->userid);
+        $options = $this->format->get_format_options();
+        $completion = new completion_info($course);
+
+        $steps = [];
+        $resume = null;
+        $completed = 0;
+        $total = 0;
+        $remainingminutes = 0;
+        $hasdurations = false;
+        $foundcurrent = false;
+        // Teachers and managers have no progress of their own: they see the progress of the learners instead.
+        $learner = is_enrolled($context, $this->userid, 'moodle/course:isincompletionreports', true);
+
+        foreach (structure::get_steps($modinfo) as $section) {
+            if (!$section->uservisible && empty($section->availableinfo)) {
+                continue;
+            }
+            $step = $this->export_step($section, $completion);
+            $completed += $step['completed'];
+            $total += $step['total'];
+
+            if ($learner && $step['status'] !== self::STATUS_LOCKED && $step['status'] !== self::STATUS_DONE && !$foundcurrent) {
+                if ($step['total'] > 0) {
+                    $step['status'] = self::STATUS_CURRENT;
+                    $foundcurrent = true;
+                }
+            }
+
+            if ($step['durationminutes'] > 0) {
+                $hasdurations = true;
+                if ($step['status'] !== self::STATUS_DONE) {
+                    $left = $step['total'] > 0 ? 1 - ($step['completed'] / $step['total']) : 1;
+                    $remainingminutes += (int)round($step['durationminutes'] * $left);
+                }
+            }
+
+            if ($learner && $resume === null && !empty($options['showresume']) && $step['status'] !== self::STATUS_LOCKED) {
+                foreach ($step['activities'] as $index => $activity) {
+                    if (
+                        $activity['tracked'] && $activity['completion'] !== 'complete' && $activity['available']
+                            && $activity['url']
+                    ) {
+                        $resume = [
+                            'cmid' => $activity['id'],
+                            'name' => $activity['name'],
+                            'modname' => $activity['modfullname'],
+                            'iconurl' => $activity['iconurl'],
+                            'url' => $activity['url'],
+                            'stepname' => $step['name'],
+                            'stepnumber' => $step['number'],
+                            'duration' => $step['duration'],
+                        ];
+                        $step['activities'][$index]['next'] = true;
+                        break;
+                    }
+                }
+            }
+            $steps[] = $step;
+        }
+
+        $badges = (new badge_manager($course->id))->export_for_user($this->userid);
+        foreach ($steps as $index => $step) {
+            foreach ($badges as $badge) {
+                if ($badge['type'] === badge_manager::TYPE_STEP && $badge['sectionid'] === $step['id']) {
+                    $steps[$index]['badge'] = $badge;
+                }
+            }
+        }
+
+        $stats = $this->get_teacher_stats($steps, $context);
+        if ($stats !== null) {
+            foreach ($steps as $index => $step) {
+                $steps[$index]['completionrate'] = $stats['rates'][$step['id']] ?? null;
+                $steps[$index]['dropoff'] = in_array($step['id'], $stats['dropoffs'], true);
+            }
+        }
+
+        $focus = null;
+        if ($this->focussectionid) {
+            $focus = [
+                'sectionid' => $this->focussectionid,
+                'backurl' => (new url('/course/view.php', ['id' => $course->id]))->out(false),
+            ];
+        }
+
+        $layout = ($options['layout'] ?? '') === \format_waypoint::LAYOUT_GRID
+            ? \format_waypoint::LAYOUT_GRID
+            : \format_waypoint::LAYOUT_PATH;
+
+        $this->props = [
+            'courseid' => (int)$course->id,
+            'coursename' => format_string($course->fullname, true, ['context' => $context]),
+            'layout' => $layout,
+            'focusmode' => !empty($options['focusmode']),
+            'learner' => $learner,
+            'progress' => [
+                'completed' => $completed,
+                'total' => $total,
+                'percentage' => $total > 0 ? (int)floor(100 * $completed / $total) : 0,
+            ],
+            'remaining' => $hasdurations && $remainingminutes > 0 ? format_time($remainingminutes * MINSECS) : null,
+            'resume' => $resume,
+            'steps' => $steps,
+            'badges' => array_values(array_filter($badges, fn($badge) => $badge['type'] !== badge_manager::TYPE_STEP
+                || in_array($badge['sectionid'], array_column($steps, 'id'), true))),
+            'badgesurl' => $badges
+                ? (new url('/badges/view.php', ['type' => BADGE_TYPE_COURSE, 'id' => $course->id]))->out(false)
+                : null,
+            'branding' => (new branding($this->format))->export(),
+            'stats' => $stats === null ? null : ['students' => $stats['students'], 'average' => $stats['average']],
+            'focus' => $focus,
+            'strings' => $this->get_strings(),
+        ];
+        return $this->props;
+    }
+
+    /**
+     * Exports one step.
+     *
+     * @param section_info $section the section
+     * @param completion_info $completion the completion helper
+     * @return array
+     */
+    protected function export_step(section_info $section, completion_info $completion): array {
+        $sectionoptions = $this->format->get_format_options($section);
+        $locked = !$section->uservisible || !$section->available;
+
+        $activities = [];
+        $done = 0;
+        $tracked = 0;
+        $allcms = structure::get_step_cms($section);
+        foreach ($allcms as $cm) {
+            if (!$cm->is_visible_on_course_page()) {
+                continue;
+            }
+            $istracked = structure::is_trackable($cm) && $completion->is_enabled($cm);
+            if (!$istracked && !$cm->url) {
+                continue;
+            }
+            $activity = $this->export_activity($cm, $istracked, $completion);
+            if ($istracked) {
+                $tracked++;
+                if ($activity['completion'] === 'complete') {
+                    $done++;
+                }
+            }
+            $activities[] = $activity;
+        }
+
+        if ($locked) {
+            $status = self::STATUS_LOCKED;
+        } else if ($tracked > 0 && $done === $tracked) {
+            $status = self::STATUS_DONE;
+        } else {
+            $status = self::STATUS_AVAILABLE;
+        }
+
+        $duration = (int)($sectionoptions['estimatedduration'] ?? 0);
+        $availability = '';
+        if (!$section->available && !empty($section->availableinfo)) {
+            $info = \core_availability\info::format_info($section->availableinfo, $section->course);
+            $availability = preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($info), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        }
+
+        return [
+            'id' => (int)$section->id,
+            'number' => (int)$section->sectionnum,
+            'name' => $this->format->get_section_name($section),
+            'url' => $this->format->get_view_url($section, ['navigation' => true])->out(false),
+            'focusurl' => (new url('/course/section.php', ['id' => $section->id]))->out(false),
+            'status' => $status,
+            'availability' => trim($availability),
+            'completed' => $done,
+            'total' => $tracked,
+            'percentage' => $tracked > 0 ? (int)floor(100 * $done / $tracked) : 0,
+            'durationminutes' => $duration,
+            'duration' => $duration > 0 ? format_time($duration * MINSECS) : null,
+            'activities' => $locked ? [] : $activities,
+            'activitycount' => $locked
+                ? count(array_filter($allcms, fn($cm) => $cm->visible && ($cm->url || structure::is_trackable($cm))))
+                : count($activities),
+            'badge' => null,
+            'completionrate' => null,
+            'dropoff' => false,
+        ];
+    }
+
+    /**
+     * Exports one activity.
+     *
+     * @param cm_info $cm the course module
+     * @param bool $tracked whether the completion is tracked
+     * @param completion_info $completion the completion helper
+     * @return array
+     */
+    protected function export_activity(cm_info $cm, bool $tracked, completion_info $completion): array {
+        $state = 'none';
+        if ($tracked) {
+            $data = $completion->get_data($cm, false, $this->userid);
+            $state = match ((int)$data->completionstate) {
+                COMPLETION_COMPLETE, COMPLETION_COMPLETE_PASS => 'complete',
+                COMPLETION_COMPLETE_FAIL => 'failed',
+                default => 'incomplete',
+            };
+        }
+        return [
+            'id' => (int)$cm->id,
+            'name' => $cm->get_formatted_name(),
+            'modname' => $cm->modname,
+            'modfullname' => (string)$cm->get_module_type_name(),
+            'iconurl' => $cm->get_icon_url()->out(false),
+            'url' => ($cm->uservisible && $cm->url) ? $cm->url->out(false) : null,
+            'available' => (bool)$cm->available,
+            'tracked' => $tracked,
+            'completion' => $state,
+            'next' => false,
+        ];
+    }
+
+    /**
+     * Completion rates of the steps, for the users who can follow the progress of the learners.
+     *
+     * A step is completed by a learner when all its tracked activities are complete. A drop-off is a step
+     * completed by less than half of the learners while the previous step was completed by most of them.
+     *
+     * @param array $steps the exported steps
+     * @param context_course $context the course context
+     * @return array|null null when the user cannot see the statistics
+     */
+    protected function get_teacher_stats(array $steps, context_course $context): ?array {
+        global $DB;
+
+        if (!has_capability('report/progress:view', $context, $this->userid)) {
+            return null;
+        }
+
+        [$enrolledsql, $enrolledparams] = get_enrolled_sql($context, 'moodle/course:isincompletionreports', 0, true);
+        $students = (int)$DB->count_records_sql("SELECT COUNT(1) FROM ($enrolledsql) e", $enrolledparams);
+
+        $rates = [];
+        $dropoffs = [];
+        $previous = null;
+        $modinfo = get_fast_modinfo($context->instanceid);
+        foreach ($steps as $step) {
+            $section = $modinfo->get_section_info_by_id($step['id']);
+            $cmids = $section ? structure::get_trackable_cmids($section) : [];
+            if (!$cmids || $students === 0) {
+                $rates[$step['id']] = null;
+                continue;
+            }
+            [$insql, $inparams] = $DB->get_in_or_equal($cmids, SQL_PARAMS_NAMED, 'cm');
+            $sql = "SELECT COUNT(1)
+                      FROM (
+                            SELECT cmc.userid
+                              FROM {course_modules_completion} cmc
+                              JOIN ($enrolledsql) e ON e.id = cmc.userid
+                             WHERE cmc.coursemoduleid $insql
+                               AND cmc.completionstate IN (:complete, :pass)
+                          GROUP BY cmc.userid
+                            HAVING COUNT(1) = :required
+                           ) done";
+            $params = array_merge($enrolledparams, $inparams, [
+                'complete' => COMPLETION_COMPLETE,
+                'pass' => COMPLETION_COMPLETE_PASS,
+                'required' => count($cmids),
+            ]);
+            $rate = (int)round(100 * $DB->count_records_sql($sql, $params) / $students);
+            $rates[$step['id']] = $rate;
+            if ($previous !== null && $previous >= 50 && $rate < 50 && ($previous - $rate) >= 30) {
+                $dropoffs[] = $step['id'];
+            }
+            $previous = $rate;
+        }
+
+        // Average share of the tracked activities completed by the learners.
+        $average = 0;
+        $allcmids = [];
+        foreach ($steps as $step) {
+            $section = $modinfo->get_section_info_by_id($step['id']);
+            $allcmids = array_merge($allcmids, $section ? structure::get_trackable_cmids($section) : []);
+        }
+        if ($allcmids && $students > 0) {
+            [$insql, $inparams] = $DB->get_in_or_equal($allcmids, SQL_PARAMS_NAMED, 'cm');
+            $sql = "SELECT COUNT(1)
+                      FROM {course_modules_completion} cmc
+                      JOIN ($enrolledsql) e ON e.id = cmc.userid
+                     WHERE cmc.coursemoduleid $insql
+                       AND cmc.completionstate IN (:complete, :pass)";
+            $params = array_merge($enrolledparams, $inparams, [
+                'complete' => COMPLETION_COMPLETE,
+                'pass' => COMPLETION_COMPLETE_PASS,
+            ]);
+            $average = (int)floor(100 * $DB->count_records_sql($sql, $params) / ($students * count($allcmids)));
+        }
+
+        return ['students' => $students, 'rates' => $rates, 'dropoffs' => $dropoffs, 'average' => $average];
+    }
+
+    /**
+     * Language strings used by the component.
+     *
+     * @return array
+     */
+    protected function get_strings(): array {
+        $strings = [];
+        foreach (self::STRINGS as $identifier) {
+            $strings['ui:' . $identifier] = get_string('ui:' . $identifier, 'format_waypoint');
+        }
+        return $strings;
+    }
+}
