@@ -75,6 +75,8 @@ class pathway implements named_templatable, renderable {
      * @param course_format $format the course format
      * @param int $userid the user the path is computed for
      * @param int|null $focussectionid the step shown in focus mode, if any
+     * @param array|null $secondarynav the secondary navigation shown below the hero, as exported by
+     *     {@see \core\navigation\output\more_menu::export_for_template()}
      */
     public function __construct(
         /** @var course_format the course format */
@@ -83,6 +85,8 @@ class pathway implements named_templatable, renderable {
         protected readonly int $userid,
         /** @var int|null the step shown in focus mode */
         protected readonly ?int $focussectionid = null,
+        /** @var array|null the secondary navigation shown below the hero */
+        protected readonly ?array $secondarynav = null,
     ) {
     }
 
@@ -95,6 +99,13 @@ class pathway implements named_templatable, renderable {
     public function export_for_template(renderer_base $output): array {
         $props = $this->get_props();
         $branding = new branding($this->format);
+        $secondarynav = null;
+        if ($props['focus'] === null && !empty($this->secondarynav['reactprops'])) {
+            $props['secondarynav'] = json_decode($this->secondarynav['reactprops'], true);
+            $secondarynav = $this->secondarynav;
+        } else {
+            $props['secondarynav'] = null;
+        }
         return [
             'component' => self::COMPONENT,
             'props' => json_encode($props, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
@@ -104,9 +115,11 @@ class pathway implements named_templatable, renderable {
             'focus' => $props['focus'] !== null,
             'focusstep' => $this->get_focus_step($props),
             'progresswidth' => $props['progress']['percentage'] . '%',
+            'secondarynavfallback' => $secondarynav,
             'str' => [
                 'badges' => $props['strings']['ui:badges'],
                 'continue' => $props['strings']['ui:continue'],
+                'loading' => get_string('loadingpathway', 'format_waypoint'),
                 'pathway' => $props['strings']['ui:pathway'],
                 'progress' => $props['strings']['ui:progress'],
                 'resume' => $props['strings']['ui:resume'],

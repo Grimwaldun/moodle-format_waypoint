@@ -30,11 +30,15 @@ Feature: Learners follow their progress on the learning path
     And I should see "Why visualise" in the "[data-region='waypoint-step'][data-status='current']" "css_element"
     And I should see "Why visualise" in the "[data-action='waypoint-resume']" "css_element"
     And "[data-region='waypoint-badge']" "css_element" should exist
+    And I should see "Participants" in the ".waypoint-secondary-navigation" "css_element"
 
   @javascript
   Scenario: Learners see their progress and resume where they left off
     Given I am on the "Course 1" "Course" page logged in as "student1"
     Then I should see "Course 1" in the "[data-region='waypoint-hero']" "css_element"
+    And ".page-context-header" "css_element" should not be visible
+    And "[data-region='waypoint-hero']" "css_element" should appear before ".waypoint-secondary-navigation" "css_element"
+    And I should see "Participants" in the ".waypoint-secondary-navigation" "css_element"
     And I should see "Why visualise" in the "[data-region='waypoint-resume']" "css_element"
     And I should see "In progress" in the "[data-region='waypoint-step'][data-status='current']" "css_element"
     And I should see "Step 2" in the "[data-region='waypoint-map']" "css_element"

@@ -71,6 +71,7 @@ $string['layout_help'] = 'How the steps are drawn by default. Learners can switc
 $string['layoutgrid'] = 'Grid';
 $string['layoutpath'] = 'Path';
 $string['legacysectionname'] = 'Step';
+$string['loadingpathway'] = 'Loading the learning path…';
 $string['managecoursebadges'] = 'Manage the badges of the course (image, description, criteria)';
 $string['newsection'] = 'New step';
 $string['page-course-view-waypoint'] = 'Any course main page in Waypoint format';

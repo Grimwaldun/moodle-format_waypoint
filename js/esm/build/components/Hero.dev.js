@@ -21,7 +21,7 @@ function Hero({ coursename, learner, progress, remaining, resume, stats, steps }
         lineNumber: 42,
         columnNumber: 17
       }, this),
-      /* @__PURE__ */ jsxDEV("h2", { id: "waypoint-hero-title", className: "waypoint-hero-title", children: coursename }, void 0, false, {
+      /* @__PURE__ */ jsxDEV("h1", { id: "waypoint-hero-title", className: "waypoint-hero-title", children: coursename }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
         lineNumber: 43,
         columnNumber: 17

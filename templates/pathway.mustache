@@ -19,8 +19,8 @@
 
     Mount point of the learning path React component.
 
-    The server-side rendering inside the mount point is shown until the component is mounted,
-    and to the browsers without JavaScript. React replaces it once mounted.
+    With JavaScript, a loader is shown until the component is mounted. Without JavaScript, the
+    server-side rendering inside the mount point is shown instead. React replaces both once mounted.
 
     Classes required for JS:
     * none
@@ -37,6 +37,7 @@
     * focus - whether the focus mode is shown
     * focusstep - the step shown in focus mode
     * progresswidth - the width of the progress bar
+    * secondarynavfallback - the secondary navigation shown below the hero, as exported by core more_menu
     * str - the strings of the server-side rendering
 
     Example context (json):
@@ -59,12 +60,16 @@
             "branding": {"bannerurl": null},
             "strings": {}
         },
-        "str": {"resume": "Resume where you left off", "continue": "Continue", "pathway": "Your learning path",
+        "str": {"loading": "Loading the learning path…", "resume": "Resume where you left off", "continue": "Continue", "pathway": "Your learning path",
             "progress": "Progress", "badges": "Course badges"}
     }
 }}
 <div class="format-waypoint" style="{{cssvariables}}" data-region="format-waypoint"
     data-react-component="{{component}}" data-react-props="{{props}}">
+    <div class="waypoint-loader" role="status" data-region="waypoint-loader">
+        <span class="waypoint-loader-spinner" aria-hidden="true"></span>
+        <span class="waypoint-loader-text">{{str.loading}}</span>
+    </div>
     <div class="format-waypoint-fallback">
         {{#data}}
         {{#hasbanner}}
@@ -72,7 +77,7 @@
         {{/hasbanner}}
         {{^focus}}
         <section class="waypoint-hero" aria-label="{{str.progress}}">
-            <p class="waypoint-hero-title h3">{{coursename}}</p>
+            <h1 class="waypoint-hero-title h3">{{coursename}}</h1>
             <div class="waypoint-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{progress.percentage}}" aria-label="{{str.progress}}">
                 <div class="waypoint-progress-bar" style="width: {{progresswidth}}"></div>
             </div>
@@ -84,6 +89,23 @@
             </p>
             {{/resume}}
         </section>
+        {{/focus}}
+        {{/data}}
+        {{#secondarynavfallback}}
+        <div class="secondary-navigation waypoint-secondary-navigation d-print-none">
+            <nav class="moremenu navigation"{{#navlabel}} aria-label="{{.}}"{{/navlabel}}>
+                <ul role="{{#istablist}}tablist{{/istablist}}{{^istablist}}menubar{{/istablist}}" class="nav more-nav {{navbarstyle}}">
+                    {{#nodecollection}}
+                        {{#children}}
+                            {{> core/moremenu_children}}
+                        {{/children}}
+                    {{/nodecollection}}
+                </ul>
+            </nav>
+        </div>
+        {{/secondarynavfallback}}
+        {{#data}}
+        {{^focus}}
         <section class="waypoint-steps" aria-labelledby="waypoint-steps-title">
             <h2 id="waypoint-steps-title" class="h4">{{str.pathway}}</h2>
             <ol class="waypoint-step-list">

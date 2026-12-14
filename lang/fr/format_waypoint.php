@@ -71,6 +71,7 @@ $string['layout_help'] = 'Façon dont les étapes sont dessinées par défaut. L
 $string['layoutgrid'] = 'Grille';
 $string['layoutpath'] = 'Carte';
 $string['legacysectionname'] = 'Étape';
+$string['loadingpathway'] = 'Chargement du parcours…';
 $string['managecoursebadges'] = 'Gérer les badges du cours (image, description, critères)';
 $string['newsection'] = 'Nouvelle étape';
 $string['page-course-view-waypoint'] = 'Toute page principale de cours au format Parcours';

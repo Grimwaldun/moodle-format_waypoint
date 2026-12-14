@@ -24,6 +24,7 @@
  */
 
 import {useMemo, type CSSProperties} from 'react';
+import Nav from '@moodle/lms/core/nav/Nav';
 import {translator} from './common/format';
 import {StringsContext} from './common/strings';
 import type {PathwayProps} from './common/types';
@@ -81,6 +82,13 @@ export default function Pathway(props: PathwayProps) {
                         steps={steps}
                     />
                 </div>
+                {props.secondarynav && (
+                    <div className="secondary-navigation waypoint-secondary-navigation d-print-none">
+                        <div className="secondarynav-tabbar navigation">
+                            <Nav {...props.secondarynav} />
+                        </div>
+                    </div>
+                )}
                 <StepMap steps={steps} layout={props.layout} showStats={props.stats !== null} />
                 <div className="waypoint-columns">
                     <div className="waypoint-column-main">

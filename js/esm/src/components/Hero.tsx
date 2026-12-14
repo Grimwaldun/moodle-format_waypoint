@@ -40,7 +40,7 @@ export default function Hero({coursename, learner, progress, remaining, resume, 
         <section className="waypoint-hero" aria-labelledby="waypoint-hero-title" data-region="waypoint-hero">
             <div className="waypoint-hero-main">
                 <p className="waypoint-hero-kicker">{t('ui:steps', steps.length)}</p>
-                <h2 id="waypoint-hero-title" className="waypoint-hero-title">{coursename}</h2>
+                <h1 id="waypoint-hero-title" className="waypoint-hero-title">{coursename}</h1>
                 {resume && (
                     <div className="waypoint-resume" data-region="waypoint-resume">
                         <span className="waypoint-resume-icon"><Icon name="play" size={22} /></span>

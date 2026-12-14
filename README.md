@@ -1,84 +1,104 @@
-# Format de cours Parcours (`format_waypoint`)
+# Waypoint: a learning path course format for Moodle 5.3 (`format_waypoint`)
 
-Format de cours pour **Moodle 5.3** qui présente le cours comme un parcours visuel fait d'étapes :
-progression, raccourci « Reprendre », mode focus, badges Moodle intégrés et apparence aux couleurs
-de l'établissement.
+> [!NOTE]
+> **Disclaimer:** This plugin was developed entirely in my spare time. As a result, I can't promise
+> that new features will be added, or that it will be maintained in the long run. Bug reports and
+> pull requests are always welcome, but please be patient, and feel free to fork the project if you
+> need something faster or more specific. Thanks for understanding! 🙂
+>
+> ☕ Enjoying my plugins?
+>
+> If you'd like to support my work, feel free to visit my Ko-fi page and buy me a coffee!
+>
+> Every contribution is greatly appreciated. Thank you for your support! ❤️
+>
+> [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Y7P72C1WWC)
 
-Le nom technique est `format_waypoint`. En français, le format s'affiche « Parcours ».
+A course format for **Moodle 5.3** that presents the course as a visual path made of steps:
+progress, a "Resume" shortcut, focus mode, built-in Moodle badges and an appearance matching
+your institution's colours.
 
-## Fonctionnalités
+The technical name is `format_waypoint`. In English, the format is displayed as
+"Waypoint (learning path)"; in French, as "Parcours".
 
-- **Carte de progression** (React) : chaque section est une étape (terminée, en cours, disponible,
-  verrouillée), reliée aux autres sur un chemin ou affichée en grille. L'apprenant peut passer d'un
-  affichage à l'autre.
-- **Reprendre** : un raccourci vers la prochaine activité à faire.
-- **Progression** : pourcentage global, temps restant estimé (à partir de la durée de chaque étape).
-- **Mode focus** : la page d'une section (`/course/section.php`) affiche ses activités une par une.
-  La navigation linéaire de Moodle 5.3 prend le relais à l'intérieur des activités.
-- **Suivi pour les enseignants** : taux d'achèvement de chaque étape et alerte sur les points de
-  décrochage (capacité `report/progress:view`).
-- **Badges intégrés** : « Premiers pas », « Mi-parcours », « Parcours terminé » et un badge par étape
-  (optionnel). Ce sont de **vrais badges de cours Moodle** : Moodle les décerne lui-même quand les
-  activités sont terminées, ils apparaissent dans le profil et s'exportent en Open Badges.
-  Leurs critères suivent automatiquement les activités dont l'achèvement est activé.
-- **Apparence** sur deux niveaux :
-  - établissement (administration du site) : couleur principale, couleur du bandeau, bannière par
-    défaut, autorisation de personnaliser, refus des couleurs peu contrastées (WCAG 2.2 AA),
-    bannière imposée ;
-  - cours : couleurs, bannière, hauteur et cadrage de la bannière.
-- **Édition** : en mode édition, l'éditeur de cours standard de Moodle est utilisé, sous la bannière.
-  Toutes les fonctions d'édition du cœur restent disponibles.
-- **Sans JavaScript** : un rendu serveur est affiché tant que React n'est pas monté.
+## Features
+
+- **Progress map** (React): each section is a step (completed, in progress, available, locked),
+  linked to the others along a path or displayed as a grid. Learners can switch between both views.
+- **Header**: the path banner replaces the theme's page header, and the course secondary
+  navigation (Course, Participants, Grades…) is displayed right below it.
+- **Resume**: a shortcut to the next activity to do.
+- **Progress**: overall percentage and estimated remaining time (based on each step's duration).
+- **Focus mode**: a section page (`/course/section.php`) shows its activities one at a time.
+  Moodle 5.3's linear navigation takes over inside the activities.
+- **Teacher insights**: completion rate of each step and an alert on drop-off points
+  (`report/progress:view` capability).
+- **Built-in badges**: "First steps", "Halfway", "Path completed" and one badge per step
+  (optional). These are **real Moodle course badges**: Moodle awards them itself when activities
+  are completed, they appear in the user profile and can be exported as Open Badges.
+  Their criteria automatically follow the activities that have completion enabled.
+- **Appearance** on two levels:
+  - institution (site administration): primary colour, banner colour, default banner, permission
+    to customise, rejection of low-contrast colours (WCAG 2.2 AA), enforced banner;
+  - course: colours, banner, banner height and positioning.
+- **Editing**: in edit mode, Moodle's standard course editor is used, below the banner.
+  All core editing features remain available.
+- **Loading and no JavaScript**: a loader is displayed until the React interface is mounted;
+  without JavaScript, a server-side rendering is displayed instead.
 
 ## Installation
 
-1. Copiez le dossier `waypoint` dans `public/course/format/` de votre Moodle 5.3.
-2. Lancez la mise à jour (`php admin/cli/upgrade.php` ou la page Notifications).
-3. Réglez l'apparence dans *Administration du site › Plugins › Formats de cours › Parcours*.
-4. Choisissez le format « Parcours » dans les paramètres d'un cours.
+1. Copy the `waypoint` folder to `public/course/format/` in your Moodle 5.3 site.
+2. Run the upgrade (`php admin/cli/upgrade.php` or the *Notifications* page).
+3. Configure the appearance in *Site administration > Plugins > Course formats > Waypoint (learning path)*.
+4. Choose the "Waypoint (learning path)" format in a course's settings.
 
-Les badges intégrés exigent que les badges et les badges de cours soient activés sur le site
-(`enablebadges` et `badges_allowcoursebadges`), et que l'achèvement des activités soit activé dans le cours.
+Built-in badges require badges and course badges to be enabled on the site
+(`enablebadges` and `badges_allowcoursebadges`), and activity completion to be enabled in the course.
 
-## Réglages du cours
+The compiled `js/esm/build/` files are shipped with the plugin: nothing to build to use it.
 
-Dans *Paramètres du cours › Format de cours* :
+## Course settings
 
-| Réglage | Rôle |
+In *Course settings > Course format*:
+
+| Setting | Purpose |
 |---|---|
-| Affichage par défaut | Carte ou grille |
-| Raccourci « Reprendre » | Afficher ou non la prochaine activité |
-| Mode focus | Autoriser l'ouverture d'une étape en mode focus |
-| Couleur principale, couleur du bandeau | Vide = couleurs de l'établissement |
-| Bannière, hauteur, cadrage | Vide = bannière de l'établissement |
-| Badges intégrés | Active ou désactive tous les badges du format |
-| Badge Premiers pas / Mi-parcours / Parcours terminé | Active, désactive et renomme chaque badge |
-| Badges d'étape | Autorise un badge par étape (à choisir dans les paramètres de l'étape) |
+| Default view | Map or grid |
+| "Resume" shortcut | Show the next activity or not |
+| Focus mode | Allow a step to be opened in focus mode |
+| Primary colour, banner colour | Empty = institution colours |
+| Banner, height, positioning | Empty = institution banner |
+| Built-in badges | Enables or disables all the format's badges |
+| First steps / Halfway / Path completed badge | Enables, disables and renames each badge |
+| Step badges | Allows one badge per step (chosen in the step settings) |
 
-Dans les paramètres de chaque étape : **durée estimée** (minutes) et **badge pour cette étape**.
+In each step's settings: **estimated duration** (minutes) and **badge for this step**.
 
-Un lien « Gérer les badges du cours » mène à la gestion standard des badges pour changer l'image,
-la description ou les critères. Un badge déjà décerné est verrouillé par Moodle : le format ne modifie
-plus ses critères, et le désactiver conserve les badges déjà obtenus.
+A "Manage course badges" link leads to Moodle's standard badge management, to change the image,
+description or criteria. Moodle locks a badge once it has been awarded: the format no longer
+changes its criteria, and disabling it keeps the badges already earned.
 
-## Développement
+## Development
 
-### Interface React
+### React interface
 
-Les sources sont dans `js/esm/src` (TypeScript + React 19), la version construite dans `js/esm/build`.
-Le composant racine `@moodle/lms/format_waypoint/Pathway` est monté automatiquement par
-`core/react_autoinit`. Les chaînes de langue sont résolues côté serveur et passées dans les props.
+Sources are in `js/esm/src` (TypeScript + React 19), the build in `js/esm/build`.
+The root component `@moodle/lms/format_waypoint/Pathway` is mounted automatically by
+`core/react_autoinit`. Language strings are resolved server-side and passed in the props.
+
+From the Moodle root (after `npm install`):
 
 ```bash
-npx grunt esm                                    # construit js/esm/build
-npx jest public/course/format/waypoint           # tests Jest
+npx grunt esm                                    # builds js/esm/build
+npx jest public/course/format/waypoint           # Jest tests
 npx eslint --ext .ts,.tsx public/course/format/waypoint/js/esm
 ```
 
-`js/esm/src/swizzle.json` indique quels composants un thème peut remplacer ou envelopper
+`js/esm/src/swizzle.json` declares which components a theme can replace or wrap
 (`./scripts/swizzle.mjs`).
 
-### Tests PHP
+### PHP tests
 
 ```bash
 php public/admin/tool/phpunit/cli/init.php
@@ -88,30 +108,32 @@ php public/admin/tool/behat/cli/init.php
 vendor/bin/behat --config <behat_dataroot>/behatrun/behat/behat.yml --tags=@format_waypoint
 ```
 
-### Normes de codage
+### Coding style
 
-Le code suit les normes de codage Moodle et passe `phpcs --standard=moodle-extra` sans erreur ni avertissement.
+The code follows the Moodle coding style and passes `phpcs --standard=moodle-extra` with no
+errors or warnings.
 
 ## Structure
 
 ```
-classes/local/badge_manager.php   Badges intégrés (création, critères, activation)
-classes/local/branding.php        Couleurs, contraste WCAG, bannière
-classes/local/structure.php       Sections → étapes (sous-sections incluses)
-classes/output/pathway.php        Données du parcours (props React + rendu serveur)
-classes/output/renderer.php       Parcours en lecture, éditeur standard en édition
-classes/observer.php, task/       Synchronisation des badges quand le cours change
-backup/moodle2/                   Sauvegarde et restauration des liens vers les badges
-js/esm/src/                       Interface React
-pix/badges/                       Images des badges (SVG source et PNG utilisés par Moodle)
+classes/local/badge_manager.php   Built-in badges (creation, criteria, activation)
+classes/local/branding.php        Colours, WCAG contrast, banner
+classes/local/hook_callbacks.php  Hides the theme header and secondary navigation on the path page
+classes/local/structure.php       Sections → steps (subsections included)
+classes/output/pathway.php        Path data (React props + server-side rendering)
+classes/output/renderer.php       Path in view mode, standard editor in edit mode
+classes/observer.php, task/       Badge synchronisation when the course changes
+backup/moodle2/                   Backup and restore of badge links
+js/esm/src/                       React interface
+pix/badges/                       Badge images (source SVG and PNG used by Moodle)
 ```
 
-## Limites connues
+## Known limitations
 
-- La durée estimée se règle par étape, pas par activité.
-- Le pack de langue français est inclus dans le plugin. Pour une publication sur moodle.org,
-  il devra passer par AMOS (seul l'anglais est accepté dans le dépôt du plugin).
+- The estimated duration is set per step, not per activity.
+- The French language pack is included in the plugin. For publication on moodle.org, it will have
+  to go through AMOS (only English is accepted in the plugin repository).
 
-## Licence
+## License
 
-GNU GPL v3 ou ultérieure.
+GNU GPL v3 or later.

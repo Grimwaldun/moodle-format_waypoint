@@ -25,15 +25,43 @@ import {fireEvent, render, screen, within} from '@testing-library/react';
 import Pathway from '../src/Pathway';
 import {makeProps, makeStep} from './fixtures';
 
+// The core navigation depends on @moodlehq/design-system, which is ESM only and cannot be resolved by Jest.
+jest.mock('@moodle/lms/core/nav/Nav', () => ({
+    __esModule: true,
+    'default': ({items, navlabel}: {items: {key: string; text: string}[]; navlabel?: string}) => (
+        <nav aria-label={navlabel}>{items.map((item) => <span key={item.key}>{item.text}</span>)}</nav>
+    ),
+}));
+
+const secondarynav = {
+    items: [{key: 'coursehome', text: 'Course', href: '/course/view.php?id=2', active: true, forceintomoremenu: false,
+        showchildreninsubmenu: false, children: []}],
+    morelabel: 'More',
+    istablist: false,
+    navlabel: 'Course menu',
+};
+
 describe('Pathway', () => {
     it('renders the header, the resume shortcut and the progress', () => {
         render(<Pathway {...makeProps()} />);
-        expect(screen.getByRole('heading', {level: 2})).toHaveTextContent('Introduction to data science');
+        expect(screen.getByRole('heading', {level: 1})).toHaveTextContent('Introduction to data science');
         expect(screen.getByRole('link', {name: /Continue/})).toHaveAttribute('href', '/mod/page/view.php?id=20');
         expect(screen.getByRole('img', {name: /Progress: 33 %, 2 of 6/})).toBeInTheDocument();
         expect(screen.getByText('About 1 hour 30 mins left')).toBeInTheDocument();
         // The default step name is not repeated after the step number.
         expect(screen.getByText('Step 2', {selector: '.waypoint-resume-meta'})).toBeInTheDocument();
+    });
+
+    it('shows the secondary navigation right after the hero', () => {
+        const {container} = render(<Pathway {...makeProps({secondarynav})} />);
+        const nav = screen.getByRole('navigation', {name: 'Course menu'});
+        expect(nav).toHaveTextContent('Course');
+        expect(container.querySelector('.waypoint-header')?.nextElementSibling).toContainElement(nav);
+    });
+
+    it('omits the secondary navigation when the theme renders it', () => {
+        render(<Pathway {...makeProps()} />);
+        expect(screen.queryByRole('navigation', {name: 'Course menu'})).not.toBeInTheDocument();
     });
 
     it('names a custom step after its number and handles the singular', () => {

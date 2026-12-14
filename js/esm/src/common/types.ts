@@ -21,6 +21,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import type {NavProps} from '@moodle/lms/core/nav/Nav';
+
 /** Status of a step for the current user. */
 export type StepStatus = 'done' | 'current' | 'available' | 'locked';
 
@@ -126,5 +128,7 @@ export interface PathwayProps {
     branding: Branding;
     stats: {students: number; average: number} | null;
     focus: {sectionid: number; backurl: string} | null;
+    /** Secondary navigation of the course, shown below the hero instead of above the page content. */
+    secondarynav?: NavProps | null;
     strings: Strings;
 }

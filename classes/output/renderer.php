@@ -17,7 +17,9 @@
 namespace format_waypoint\output;
 
 use core_courseformat\output\section_renderer;
+use core\navigation\output\more_menu;
 use format_waypoint\local\branding;
+use format_waypoint\local\hook_callbacks;
 use format_waypoint\output\courseformat\content;
 
 /**
@@ -53,8 +55,21 @@ class renderer extends section_renderer {
         }
 
         global $USER;
-        $pathway = new pathway($format, (int)$USER->id, $format->get_sectionid());
+        $pathway = new pathway($format, (int)$USER->id, $format->get_sectionid(), $this->export_secondary_navigation());
         return $this->render($pathway);
+    }
+
+    /**
+     * Exports the secondary navigation, shown below the hero instead of above the course content.
+     *
+     * @return array|null the more menu data, or null when the theme renders the secondary navigation itself
+     */
+    protected function export_secondary_navigation(): ?array {
+        if (!hook_callbacks::is_pathway_page($this->page) || $this->page->has_secondary_navigation()) {
+            return null;
+        }
+        $moremenu = new more_menu($this->page->secondarynav, 'nav-tabs', true, $this->page->has_tablist_secondary_navigation());
+        return $moremenu->export_for_template($this) ?: null;
     }
 
     /**

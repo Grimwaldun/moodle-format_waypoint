@@ -36,6 +36,71 @@
     flex-direction: column;
 }
 
+/* On the learning path, the hero replaces the context header of the theme (which uses .d-flex, hence !important). */
+.format-waypoint-pathway .page-context-header {
+    display: none !important; /* stylelint-disable-line declaration-no-important */
+}
+
+/* Secondary navigation, moved below the hero and aligned with the other blocks of the path. */
+.secondary-navigation.waypoint-secondary-navigation {
+    padding-bottom: 0;
+}
+
+.secondary-navigation.waypoint-secondary-navigation .navigation {
+    padding-left: 0;
+    padding-right: 0;
+    background-color: transparent;
+}
+
+.secondary-navigation.waypoint-secondary-navigation .navigation .nav-tabs {
+    max-width: none;
+    margin: 0;
+}
+
+/* Loader, shown with JavaScript until the component is mounted. The server-side rendering is for browsers without JavaScript. */
+.waypoint-loader {
+    display: none;
+}
+
+.jsenabled .waypoint-loader {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    min-height: 24rem;
+    color: var(--waypoint-muted);
+}
+
+.jsenabled .format-waypoint-fallback {
+    display: none;
+}
+
+.waypoint-loader-spinner {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: .25rem solid var(--waypoint-accent-ring);
+    border-top-color: var(--waypoint-accent);
+    border-radius: 50%;
+    animation: waypoint-spin .8s linear infinite;
+}
+
+@keyframes waypoint-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .waypoint-loader-spinner {
+        animation-duration: 2.4s;
+    }
+}
+
+.format-waypoint-fallback .waypoint-secondary-navigation {
+    margin: 1.75rem 0;
+}
+
 .waypoint-banner {
     width: 100%;
     background-color: var(--waypoint-accent-ring);

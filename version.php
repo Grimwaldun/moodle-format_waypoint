@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'format_waypoint';
-$plugin->version   = 2026121300;
+$plugin->version   = 2026121400;
 $plugin->requires  = 2026100200;
 $plugin->supported = [503, 503];
 $plugin->maturity  = MATURITY_ALPHA;

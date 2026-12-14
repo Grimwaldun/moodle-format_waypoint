@@ -18,6 +18,7 @@ namespace format_waypoint\output;
 
 use completion_info;
 use format_waypoint\local\badge_manager;
+use format_waypoint\output\courseformat\content;
 
 /**
  * Tests of the learning path data.
@@ -30,6 +31,7 @@ use format_waypoint\local\badge_manager;
 #[\PHPUnit\Framework\Attributes\CoversClass(pathway::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\format_waypoint\local\structure::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(renderer::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\format_waypoint\local\hook_callbacks::class)]
 final class pathway_test extends \advanced_testcase {
     #[\Override]
     public static function setUpBeforeClass(): void {
@@ -236,5 +238,58 @@ final class pathway_test extends \advanced_testcase {
         $this->assertStringContainsString('--waypoint-accent: #4338CA', $html);
         $this->assertStringContainsString('data-region="waypoint-step"', $html);
         $this->assertStringContainsString('Page 1', $html);
+    }
+
+    /**
+     * On the learning path, the secondary navigation moves from the theme to below the hero.
+     */
+    public function test_secondary_navigation(): void {
+        global $PAGE;
+        [$course, , $sections] = $this->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->setUser($student);
+        $PAGE = new \moodle_page();
+        $PAGE->set_url('/course/view.php', ['id' => $course->id]);
+        $PAGE->set_course($course);
+        $PAGE->set_pagetype('course-view-waypoint');
+
+        $renderer = $PAGE->get_renderer('format_waypoint');
+        $this->assertTrue(\format_waypoint\local\hook_callbacks::is_pathway_page($PAGE));
+        \format_waypoint\local\hook_callbacks::before_http_headers(new \core\hook\output\before_http_headers($renderer));
+        $this->assertFalse($PAGE->has_secondary_navigation());
+        $this->assertStringContainsString(\format_waypoint\local\hook_callbacks::BODY_CLASS, $PAGE->bodyclasses);
+
+        $html = $renderer->render(new content(course_get_format($course->id)));
+        $props = json_decode(html_entity_decode(
+            preg_replace('/.*data-react-props="([^"]*)".*/s', '$1', $html),
+            ENT_QUOTES,
+        ), true);
+        $this->assertSame('coursehome', $props['secondarynav']['items'][0]['key']);
+        $this->assertStringContainsString('waypoint-secondary-navigation', $html);
+
+        // The focus mode keeps no secondary navigation.
+        $data = (new pathway(course_get_format($course->id), (int)$student->id, (int)$sections[2]->id, ['reactprops' => '{}']))
+            ->export_for_template($renderer);
+        $this->assertNull(json_decode($data['props'], true)['secondarynav']);
+        $this->assertNull($data['secondarynavfallback']);
+    }
+
+    /**
+     * The theme keeps the secondary navigation and the context header while editing.
+     */
+    public function test_secondary_navigation_editing(): void {
+        global $PAGE, $USER;
+        [$course] = $this->create_course();
+        $this->setAdminUser();
+        $USER->editing = 1;
+        $PAGE->set_url('/course/view.php', ['id' => $course->id]);
+        $PAGE->set_course($course);
+        $PAGE->set_pagetype('course-view-waypoint');
+
+        $this->assertFalse(\format_waypoint\local\hook_callbacks::is_pathway_page($PAGE));
+        \format_waypoint\local\hook_callbacks::before_http_headers(
+            new \core\hook\output\before_http_headers($PAGE->get_renderer('format_waypoint')),
+        );
+        $this->assertTrue($PAGE->has_secondary_navigation());
     }
 }
