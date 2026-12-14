@@ -24,6 +24,8 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+require_once($CFG->dirroot . '/course/format/waypoint/lib.php');
+
 use format_waypoint\admin\setting_colour;
 use format_waypoint\local\branding;
 
