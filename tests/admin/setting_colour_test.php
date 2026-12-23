@@ -16,6 +16,12 @@
 
 namespace format_waypoint\admin;
 
+defined('MOODLE_INTERNAL') || die();
+
+global $CFG;
+// Loaded at file level so that the CoversFunction target exists when PHPUnit validates it.
+require_once($CFG->dirroot . '/course/format/waypoint/db/upgrade.php');
+
 /**
  * Tests of the colour setting of the institution.
  *
@@ -66,7 +72,6 @@ final class setting_colour_test extends \advanced_testcase {
      */
     public function test_upgrade_repairs_colours(): void {
         global $CFG;
-        require_once($CFG->dirroot . '/course/format/waypoint/db/upgrade.php');
         require_once($CFG->libdir . '/upgradelib.php');
         $this->resetAfterTest();
         set_config('version', 2026121200, 'format_waypoint');
