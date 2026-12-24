@@ -26,6 +26,20 @@ import type {PathwayProps} from '../common/types';
 import Icon from './Icon';
 import ProgressRing from './ProgressRing';
 
+/**
+ * Where the next activity is: its step, and its part when it is in a subsection.
+ *
+ * @param resume the next activity
+ * @param t the translator
+ * @returns the text
+ */
+export function resumeMeta(resume: NonNullable<PathwayProps['resume']>, t: ReturnType<typeof useStrings>): string {
+    const step = resume.stepname === t('ui:stepof', resume.stepnumber)
+        ? resume.stepname
+        : t('ui:resumetitle', {number: resume.stepnumber, name: resume.stepname});
+    return resume.partname ? t('ui:resumepart', {step, part: resume.partname}) : step;
+}
+
 type HeroProps = Pick<PathwayProps, 'coursename' | 'learner' | 'progress' | 'remaining' | 'resume' | 'stats' | 'steps'>;
 
 /**
@@ -48,9 +62,7 @@ export default function Hero({coursename, learner, progress, remaining, resume, 
                             <span className="waypoint-resume-label">{t('ui:resume')}</span>
                             <span className="waypoint-resume-name">{resume.name}</span>
                             <span className="waypoint-resume-meta">
-                                {resume.stepname === t('ui:stepof', resume.stepnumber)
-                                    ? resume.stepname
-                                    : t('ui:resumetitle', {number: resume.stepnumber, name: resume.stepname})}
+                                {resumeMeta(resume, t)}
                             </span>
                         </div>
                         <a className="waypoint-resume-button" href={resume.url} data-action="waypoint-resume">

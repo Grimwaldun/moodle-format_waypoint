@@ -41,6 +41,11 @@ The technical name is `format_waypoint`. In English, the format is displayed as
   - institution (site administration): primary colour, banner colour, default banner, permission
     to customise, rejection of low-contrast colours (WCAG 2.2 AA), enforced banner;
   - course: colours, banner, banner height and positioning.
+- **Subsections**: the subsections of a step become its parts. They can be shown as collapsible
+  groups of activities with their own progress (default), as a small path of milestones inside the
+  step, or merged into the step. Step cards show one progress segment per part, a locked part shows
+  why, the "Resume" shortcut names the part, teachers see the completion rate of each part, and an
+  optional badge can be awarded for each part. Hidden and empty subsections are not shown.
 - **Editing**: in edit mode, Moodle's standard course editor is used, below the banner.
   All core editing features remain available.
 - **Loading and no JavaScript**: a loader is displayed until the React interface is mounted;
@@ -72,6 +77,8 @@ In *Course settings > Course format*:
 | Built-in badges | Enables or disables all the format's badges |
 | First steps / Halfway / Path completed badge | Enables, disables and renames each badge |
 | Step badges | Allows one badge per step (chosen in the step settings) |
+| Part badges | Creates one badge per subsection |
+| Subsections | Groups of activities, small path inside the step, or merged into the step |
 
 In each step's settings: **estimated duration** (minutes) and **badge for this step**.
 

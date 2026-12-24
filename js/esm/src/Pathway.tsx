@@ -58,7 +58,10 @@ export default function Pathway(props: PathwayProps) {
             <StringsContext.Provider value={t}>
                 <div className="waypoint-root" style={style}>
                     {step
-                        ? <FocusView step={step} nextStep={steps[position + 1] ?? null} backurl={focus.backurl} />
+                        ? (
+                            <FocusView step={step} nextStep={steps[position + 1] ?? null} backurl={focus.backurl}
+                                display={props.subsections} showStats={props.stats !== null} />
+                        )
                         : <p className="waypoint-empty">{t('ui:noactivities')}</p>}
                 </div>
             </StringsContext.Provider>
@@ -89,10 +92,13 @@ export default function Pathway(props: PathwayProps) {
                         </div>
                     </div>
                 )}
-                <StepMap steps={steps} layout={props.layout} showStats={props.stats !== null} />
+                <StepMap steps={steps} layout={props.layout} showStats={props.stats !== null} display={props.subsections} />
                 <div className="waypoint-columns">
                     <div className="waypoint-column-main">
-                        {current && <CurrentStep step={current} focusmode={props.focusmode} />}
+                        {current && (
+                            <CurrentStep step={current} focusmode={props.focusmode} display={props.subsections}
+                                showStats={props.stats !== null} />
+                        )}
                     </div>
                     <div className="waypoint-column-side">
                         {props.stats && <TeacherInsights students={props.stats.students} steps={steps} />}

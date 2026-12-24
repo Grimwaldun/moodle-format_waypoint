@@ -58,12 +58,12 @@ class pathway implements named_templatable, renderable {
     /** @var string[] Language strings used by the component. */
     protected const STRINGS = [
         'activitiescount', 'activitycount', 'availabilitynote', 'average', 'averagelabel', 'badgeawarded',
-        'badgeearned', 'badgeearnedon', 'badgelocked',
-        'badges', 'badgesall', 'completed', 'completionrate', 'continue', 'currentstep', 'dropoff', 'dropoffdesc',
-        'failed', 'focusback', 'focusmodeopen', 'focusnext', 'focusprevious', 'layoutgrid', 'layoutpath', 'nextstep',
-        'noactivities', 'openactivity', 'openstep', 'pathway', 'progress', 'progresslabel', 'remaining', 'resume',
-        'resumetitle', 'statusavailable', 'statuscurrent', 'statusdone', 'statuslocked', 'stepcompletion', 'stepof',
-        'steps', 'studentsenrolled', 'teacherinsights', 'todo', 'viewlayout',
+        'badgeearned', 'badgeearnedon', 'badgelocked', 'badges', 'badgesall', 'completed', 'completionrate',
+        'continue', 'currentstep', 'dropoff', 'dropoffdesc', 'failed', 'focusback', 'focusmodeopen', 'focusnext',
+        'focusprevious', 'layoutgrid', 'layoutpath', 'nextstep', 'noactivities', 'openactivity', 'openstep',
+        'partcompletionrate', 'partcount', 'partscount', 'partslabel', 'pathway', 'progress', 'progresslabel', 'remaining',
+        'resume', 'resumepart', 'resumetitle', 'statusavailable', 'statuscurrent', 'statusdone', 'statuslocked',
+        'stepcompletion', 'stepof', 'steps', 'studentsenrolled', 'teacherinsights', 'todo', 'viewlayout',
     ];
 
     /** @var array|null The computed props, cached. */
@@ -106,14 +106,22 @@ class pathway implements named_templatable, renderable {
         } else {
             $props['secondarynav'] = null;
         }
+        $data = $props;
+        foreach ($data['steps'] as $index => $step) {
+            $data['steps'][$index]['groups'] = $this->group_activities($step, $props['subsections']);
+        }
+        $focusstep = $this->get_focus_step($props);
+        if ($focusstep) {
+            $focusstep['groups'] = $this->group_activities($focusstep, $props['subsections']);
+        }
         return [
             'component' => self::COMPONENT,
             'props' => json_encode($props, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
             'cssvariables' => $branding->get_css_variables(),
-            'data' => $props,
+            'data' => $data,
             'hasbanner' => !empty($props['branding']['bannerurl']),
             'focus' => $props['focus'] !== null,
-            'focusstep' => $this->get_focus_step($props),
+            'focusstep' => $focusstep,
             'progresswidth' => $props['progress']['percentage'] . '%',
             'secondarynavfallback' => $secondarynav,
             'str' => [
@@ -125,6 +133,48 @@ class pathway implements named_templatable, renderable {
                 'resume' => $props['strings']['ui:resume'],
             ],
         ];
+    }
+
+    /**
+     * Groups the activities of a step by part, for the server-side rendering.
+     *
+     * @param array $step the exported step
+     * @param string $display how the subsections are displayed
+     * @return array[] groups with the part name (empty for the activities placed directly in the step), the reason
+     *     why the part is locked and the activities
+     */
+    protected function group_activities(array $step, string $display): array {
+        if ($display === \format_waypoint::SUBSECTIONS_MERGED || empty($step['parts'])) {
+            return $step['activities'] ? [['partname' => '', 'partlock' => '', 'activities' => $step['activities']]] : [];
+        }
+        $parts = array_column($step['parts'], null, 'id');
+        $groups = [];
+        $seen = [];
+        foreach ($step['activities'] as $activity) {
+            $key = $activity['partid'];
+            $last = array_key_last($groups);
+            if ($last === null || $groups[$last]['key'] !== $key) {
+                $groups[] = [
+                    'key' => $key,
+                    'partname' => $key ? $parts[$key]['name'] : '',
+                    'partlock' => '',
+                    'activities' => [],
+                ];
+                $seen[$key] = true;
+            }
+            $groups[array_key_last($groups)]['activities'][] = $activity;
+        }
+        foreach ($parts as $id => $part) {
+            if (empty($seen[$id]) && $part['status'] === self::STATUS_LOCKED) {
+                $groups[] = [
+                    'key' => $id,
+                    'partname' => $part['name'],
+                    'partlock' => $part['availability'] ?: get_string('ui:statuslocked', 'format_waypoint'),
+                    'activities' => [],
+                ];
+            }
+        }
+        return array_map(fn($group) => array_diff_key($group, ['key' => true]), $groups);
     }
 
     /**
@@ -183,6 +233,12 @@ class pathway implements named_templatable, renderable {
                 if ($step['total'] > 0) {
                     $step['status'] = self::STATUS_CURRENT;
                     $foundcurrent = true;
+                    foreach ($step['parts'] as $index => $part) {
+                        if ($part['status'] === self::STATUS_AVAILABLE && $part['total'] > 0) {
+                            $step['parts'][$index]['status'] = self::STATUS_CURRENT;
+                            break;
+                        }
+                    }
                 }
             }
 
@@ -208,8 +264,14 @@ class pathway implements named_templatable, renderable {
                             'url' => $activity['url'],
                             'stepname' => $step['name'],
                             'stepnumber' => $step['number'],
+                            'partname' => null,
                             'duration' => $step['duration'],
                         ];
+                        foreach ($step['parts'] as $part) {
+                            if ($part['id'] === $activity['partid']) {
+                                $resume['partname'] = $part['name'];
+                            }
+                        }
                         $step['activities'][$index]['next'] = true;
                         break;
                     }
@@ -219,10 +281,18 @@ class pathway implements named_templatable, renderable {
         }
 
         $badges = (new badge_manager($course->id))->export_for_user($this->userid);
+        $shownsections = [];
         foreach ($steps as $index => $step) {
+            $shownsections[] = $step['id'];
             foreach ($badges as $badge) {
                 if ($badge['type'] === badge_manager::TYPE_STEP && $badge['sectionid'] === $step['id']) {
                     $steps[$index]['badge'] = $badge;
+                }
+                foreach ($step['parts'] as $partindex => $part) {
+                    $shownsections[] = $part['id'];
+                    if ($badge['type'] === badge_manager::TYPE_PART && $badge['sectionid'] === $part['id']) {
+                        $steps[$index]['parts'][$partindex]['badge'] = $badge;
+                    }
                 }
             }
         }
@@ -232,6 +302,9 @@ class pathway implements named_templatable, renderable {
             foreach ($steps as $index => $step) {
                 $steps[$index]['completionrate'] = $stats['rates'][$step['id']] ?? null;
                 $steps[$index]['dropoff'] = in_array($step['id'], $stats['dropoffs'], true);
+                foreach ($step['parts'] as $partindex => $part) {
+                    $steps[$index]['parts'][$partindex]['completionrate'] = $stats['partrates'][$part['id']] ?? null;
+                }
             }
         }
 
@@ -261,8 +334,12 @@ class pathway implements named_templatable, renderable {
             'remaining' => $hasdurations && $remainingminutes > 0 ? format_time($remainingminutes * MINSECS) : null,
             'resume' => $resume,
             'steps' => $steps,
-            'badges' => array_values(array_filter($badges, fn($badge) => $badge['type'] !== badge_manager::TYPE_STEP
-                || in_array($badge['sectionid'], array_column($steps, 'id'), true))),
+            'subsections' => $this->get_subsection_display($options),
+            'badges' => array_values(array_filter(
+                $badges,
+                fn($badge) => !in_array($badge['type'], [badge_manager::TYPE_STEP, badge_manager::TYPE_PART], true)
+                    || in_array($badge['sectionid'], $shownsections, true),
+            )),
             'badgesurl' => $badges
                 ? (new url('/badges/view.php', ['type' => BADGE_TYPE_COURSE, 'id' => $course->id]))->out(false)
                 : null,
@@ -272,6 +349,22 @@ class pathway implements named_templatable, renderable {
             'strings' => $this->get_strings(),
         ];
         return $this->props;
+    }
+
+    /**
+     * How the subsections are displayed in the course.
+     *
+     * @param array $options the course format options
+     * @return string one of the SUBSECTIONS_ constants of the format
+     */
+    protected function get_subsection_display(array $options): string {
+        $display = $options['subsectiondisplay'] ?? \format_waypoint::SUBSECTIONS_GROUPS;
+        $allowed = [
+            \format_waypoint::SUBSECTIONS_MERGED,
+            \format_waypoint::SUBSECTIONS_GROUPS,
+            \format_waypoint::SUBSECTIONS_STEPS,
+        ];
+        return in_array($display, $allowed, true) ? $display : \format_waypoint::SUBSECTIONS_GROUPS;
     }
 
     /**
@@ -285,11 +378,54 @@ class pathway implements named_templatable, renderable {
         $sectionoptions = $this->format->get_format_options($section);
         $locked = !$section->uservisible || !$section->available;
 
+        // Subsections become the parts of the step.
+        $partofcm = [];
+        $parts = [];
+        foreach (structure::get_step_parts($section) as $part) {
+            $delegated = $part['section'];
+            $hidden = !$delegated->uservisible && empty($delegated->availableinfo);
+            if ($hidden || !$part['cm']->is_visible_on_course_page() || empty($part['cms'])) {
+                // Hidden or empty subsections are not shown, as in the core course page.
+                foreach ($part['cms'] as $cm) {
+                    $partofcm[$cm->id] = -1;
+                }
+                continue;
+            }
+            $partlocked = !$delegated->uservisible || !$delegated->available;
+            foreach ($part['cms'] as $cm) {
+                $partofcm[$cm->id] = (int)$delegated->id;
+            }
+            $parts[(int)$delegated->id] = [
+                'id' => (int)$delegated->id,
+                'cmid' => (int)$part['cm']->id,
+                'name' => $part['cm']->get_formatted_name(),
+                'status' => $partlocked ? self::STATUS_LOCKED : self::STATUS_AVAILABLE,
+                'availability' => $partlocked ? $this->availability_text($delegated) : '',
+                'completed' => 0,
+                'total' => 0,
+                'percentage' => 0,
+                'activitycount' => 0,
+                'badge' => null,
+                'completionrate' => null,
+            ];
+        }
+
         $activities = [];
         $done = 0;
         $tracked = 0;
         $allcms = structure::get_step_cms($section);
         foreach ($allcms as $cm) {
+            $partid = $partofcm[$cm->id] ?? 0;
+            if ($partid === -1) {
+                continue;
+            }
+            if ($partid && $parts[$partid]['status'] === self::STATUS_LOCKED) {
+                // Locked parts only tell how many activities they hold.
+                if ($cm->visible && ($cm->url || structure::is_trackable($cm))) {
+                    $parts[$partid]['activitycount']++;
+                }
+                continue;
+            }
             if (!$cm->is_visible_on_course_page()) {
                 continue;
             }
@@ -298,29 +434,44 @@ class pathway implements named_templatable, renderable {
                 continue;
             }
             $activity = $this->export_activity($cm, $istracked, $completion);
+            $activity['partid'] = $partid;
             if ($istracked) {
                 $tracked++;
                 if ($activity['completion'] === 'complete') {
                     $done++;
                 }
             }
+            if ($partid) {
+                $parts[$partid]['activitycount']++;
+                if ($istracked) {
+                    $parts[$partid]['total']++;
+                    if ($activity['completion'] === 'complete') {
+                        $parts[$partid]['completed']++;
+                    }
+                }
+            }
             $activities[] = $activity;
         }
+        foreach ($parts as $id => $part) {
+            if ($part['status'] !== self::STATUS_LOCKED && $part['total'] > 0) {
+                $parts[$id]['percentage'] = (int)floor(100 * $part['completed'] / $part['total']);
+                if ($part['completed'] === $part['total']) {
+                    $parts[$id]['status'] = self::STATUS_DONE;
+                }
+            }
+        }
 
+        $lockedparts = count(array_filter($parts, fn($part) => $part['status'] === self::STATUS_LOCKED));
         if ($locked) {
             $status = self::STATUS_LOCKED;
-        } else if ($tracked > 0 && $done === $tracked) {
+        } else if ($tracked > 0 && $done === $tracked && $lockedparts === 0) {
             $status = self::STATUS_DONE;
         } else {
             $status = self::STATUS_AVAILABLE;
         }
 
         $duration = (int)($sectionoptions['estimatedduration'] ?? 0);
-        $availability = '';
-        if (!$section->available && !empty($section->availableinfo)) {
-            $info = \core_availability\info::format_info($section->availableinfo, $section->course);
-            $availability = preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($info), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-        }
+        $availability = $this->availability_text($section);
 
         return [
             'id' => (int)$section->id,
@@ -338,11 +489,29 @@ class pathway implements named_templatable, renderable {
             'activities' => $locked ? [] : $activities,
             'activitycount' => $locked
                 ? count(array_filter($allcms, fn($cm) => $cm->visible && ($cm->url || structure::is_trackable($cm))))
-                : count($activities),
+                : count($activities) + array_sum(array_map(
+                    fn($part) => $part['status'] === self::STATUS_LOCKED ? $part['activitycount'] : 0,
+                    $parts,
+                )),
+            'parts' => $locked ? [] : array_values($parts),
             'badge' => null,
             'completionrate' => null,
             'dropoff' => false,
         ];
+    }
+
+    /**
+     * Plain text explaining why a section or a subsection is not available.
+     *
+     * @param section_info $section the section
+     * @return string
+     */
+    protected function availability_text(section_info $section): string {
+        if ($section->available || empty($section->availableinfo)) {
+            return '';
+        }
+        $info = \core_availability\info::format_info($section->availableinfo, $section->course);
+        return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($info), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
     }
 
     /**
@@ -374,6 +543,7 @@ class pathway implements named_templatable, renderable {
             'tracked' => $tracked,
             'completion' => $state,
             'next' => false,
+            'partid' => 0,
         ];
     }
 
@@ -398,15 +568,13 @@ class pathway implements named_templatable, renderable {
         $students = (int)$DB->count_records_sql("SELECT COUNT(1) FROM ($enrolledsql) e", $enrolledparams);
 
         $rates = [];
+        $partrates = [];
         $dropoffs = [];
         $previous = null;
         $modinfo = get_fast_modinfo($context->instanceid);
-        foreach ($steps as $step) {
-            $section = $modinfo->get_section_info_by_id($step['id']);
-            $cmids = $section ? structure::get_trackable_cmids($section) : [];
+        $rateof = function (array $cmids) use ($DB, $enrolledsql, $enrolledparams, $students): ?int {
             if (!$cmids || $students === 0) {
-                $rates[$step['id']] = null;
-                continue;
+                return null;
             }
             [$insql, $inparams] = $DB->get_in_or_equal($cmids, SQL_PARAMS_NAMED, 'cm');
             $sql = "SELECT COUNT(1)
@@ -424,8 +592,20 @@ class pathway implements named_templatable, renderable {
                 'pass' => COMPLETION_COMPLETE_PASS,
                 'required' => count($cmids),
             ]);
-            $rate = (int)round(100 * $DB->count_records_sql($sql, $params) / $students);
+            return (int)round(100 * $DB->count_records_sql($sql, $params) / $students);
+        };
+        foreach ($steps as $step) {
+            $section = $modinfo->get_section_info_by_id($step['id']);
+            if ($section) {
+                foreach (structure::get_step_parts($section) as $part) {
+                    $partrates[(int)$part['section']->id] = $rateof(structure::get_part_trackable_cmids($part));
+                }
+            }
+            $rate = $rateof($section ? structure::get_trackable_cmids($section) : []);
             $rates[$step['id']] = $rate;
+            if ($rate === null) {
+                continue;
+            }
             if ($previous !== null && $previous >= 50 && $rate < 50 && ($previous - $rate) >= 30) {
                 $dropoffs[] = $step['id'];
             }
@@ -453,7 +633,13 @@ class pathway implements named_templatable, renderable {
             $average = (int)floor(100 * $DB->count_records_sql($sql, $params) / ($students * count($allcmids)));
         }
 
-        return ['students' => $students, 'rates' => $rates, 'dropoffs' => $dropoffs, 'average' => $average];
+        return [
+            'students' => $students,
+            'rates' => $rates,
+            'partrates' => $partrates,
+            'dropoffs' => $dropoffs,
+            'average' => $average,
+        ];
     }
 
     /**

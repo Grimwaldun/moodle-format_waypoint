@@ -54,7 +54,9 @@
             "resume": {"name": "Choosing a chart", "url": "#", "stepname": "Visualising data"},
             "steps": [
                 {"id": 1, "name": "Welcome", "url": "#", "status": "done", "completed": 3, "total": 3,
-                 "activities": [{"id": 1, "name": "Why visualise?", "url": "#", "completion": "complete"}]}
+                 "activities": [{"id": 1, "name": "Why visualise?", "url": "#", "completion": "complete"}],
+                 "groups": [{"partname": "", "partlock": "",
+                    "activities": [{"id": 1, "name": "Why visualise?", "url": "#", "completion": "complete"}]}]}
             ],
             "badges": [{"name": "First steps", "imageurl": "#", "issued": true, "url": "#"}],
             "branding": {"bannerurl": null},
@@ -114,15 +116,25 @@
                     <a href="{{url}}" class="waypoint-step-name">{{name}}</a>
                     <span class="waypoint-step-meta">{{completed}} / {{total}}{{#duration}} · {{duration}}{{/duration}}</span>
                     {{#availability}}<span class="waypoint-step-availability">{{availability}}</span>{{/availability}}
-                    {{#activities.0}}
-                    <ul class="waypoint-activities">
-                        {{#activities}}
-                        <li class="waypoint-activity waypoint-activity-{{completion}}">
-                            {{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}<span>{{name}}</span>{{/url}}
+                    {{#groups.0}}
+                    <ul class="waypoint-groups">
+                        {{#groups}}
+                        <li class="waypoint-group" data-region="waypoint-part-group">
+                            {{#partname}}<span class="waypoint-part-name">{{partname}}</span>{{/partname}}
+                            {{#partlock}}<span class="waypoint-part-lock">{{partlock}}</span>{{/partlock}}
+                            {{#activities.0}}
+                            <ul class="waypoint-activities">
+                                {{#activities}}
+                                <li class="waypoint-activity waypoint-activity-{{completion}}">
+                                    {{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}<span>{{name}}</span>{{/url}}
+                                </li>
+                                {{/activities}}
+                            </ul>
+                            {{/activities.0}}
                         </li>
-                        {{/activities}}
+                        {{/groups}}
                     </ul>
-                    {{/activities.0}}
+                    {{/groups.0}}
                 </li>
                 {{/steps}}
             </ol>
@@ -144,13 +156,19 @@
         {{#focusstep}}
         <section class="waypoint-focus" aria-labelledby="waypoint-focus-title">
             <h2 id="waypoint-focus-title" class="h4">{{name}}</h2>
-            <ol class="waypoint-activities">
-                {{#activities}}
-                <li class="waypoint-activity waypoint-activity-{{completion}}">
-                    {{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}<span>{{name}}</span>{{/url}}
-                </li>
-                {{/activities}}
-            </ol>
+            {{#groups}}
+            <div class="waypoint-group" data-region="waypoint-part-group">
+                {{#partname}}<h3 class="h5 waypoint-part-name">{{partname}}</h3>{{/partname}}
+                {{#partlock}}<p class="waypoint-part-lock">{{partlock}}</p>{{/partlock}}
+                <ol class="waypoint-activities">
+                    {{#activities}}
+                    <li class="waypoint-activity waypoint-activity-{{completion}}">
+                        {{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}<span>{{name}}</span>{{/url}}
+                    </li>
+                    {{/activities}}
+                </ol>
+            </div>
+            {{/groups}}
         </section>
         {{/focusstep}}
     </div>

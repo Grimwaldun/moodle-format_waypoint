@@ -47,6 +47,9 @@ class badge_manager {
     /** @var string Awarded when one particular step is completed. */
     public const TYPE_STEP = 'step';
 
+    /** @var string Awarded when one particular part of a step (a subsection) is completed. */
+    public const TYPE_PART = 'part';
+
     /** @var string[] The badge types configured at course level. */
     public const COURSE_TYPES = [self::TYPE_FIRSTSTEP, self::TYPE_HALFWAY, self::TYPE_FINISHER];
 
@@ -165,6 +168,7 @@ class badge_manager {
         }
 
         $stepbadges = $enabled && !empty($options['stepbadges']);
+        $partbadges = $enabled && !empty($options['partbadges']);
         foreach ($stepcmids as $sectionid => $cmids) {
             $section = $modinfo->get_section_info_by_id($sectionid);
             $sectionoptions = $format->get_format_options($section);
@@ -177,6 +181,24 @@ class badge_manager {
                 'description' => get_string('badgedescription_step', 'format_waypoint', $sectionname),
                 'cmids' => $cmids,
             ];
+        }
+        // One badge per part of a step, that is per subsection with tracked activities.
+        foreach (structure::get_steps($modinfo) as $section) {
+            foreach (structure::get_step_parts($section) as $part) {
+                $cmids = $part['section']->visible ? structure::get_part_trackable_cmids($part) : [];
+                if (!$cmids) {
+                    continue;
+                }
+                $partname = $part['cm']->get_formatted_name();
+                $plan[] = (object)[
+                    'type' => self::TYPE_PART,
+                    'sectionid' => (int)$part['section']->id,
+                    'enabled' => $partbadges,
+                    'name' => get_string('badgedefaultname_part', 'format_waypoint', $partname),
+                    'description' => get_string('badgedescription_part', 'format_waypoint', $partname),
+                    'cmids' => $cmids,
+                ];
+            }
         }
         return $plan;
     }
@@ -367,7 +389,7 @@ class badge_manager {
         }
         $context = context_course::instance($this->courseid);
         $mappings = $DB->get_records(self::TABLE, ['courseid' => $this->courseid], 'sectionid ASC, id ASC');
-        $order = array_flip(array_merge(self::COURSE_TYPES, [self::TYPE_STEP]));
+        $order = array_flip(array_merge(self::COURSE_TYPES, [self::TYPE_STEP, self::TYPE_PART]));
         uasort(
             $mappings,
             fn($a, $b) => [$order[$a->badgetype] ?? 99, $a->sectionid] <=> [$order[$b->badgetype] ?? 99, $b->sectionid],

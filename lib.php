@@ -54,6 +54,15 @@ class format_waypoint extends core_courseformat\base {
     /** @var string Layout where steps are drawn as a grid of cards. */
     public const LAYOUT_GRID = 'grid';
 
+    /** @var string Subsections are merged into their step. */
+    public const SUBSECTIONS_MERGED = 'merged';
+
+    /** @var string Subsections are shown as groups of activities inside their step. */
+    public const SUBSECTIONS_GROUPS = 'groups';
+
+    /** @var string Subsections are shown as the milestones of a small path inside their step. */
+    public const SUBSECTIONS_STEPS = 'steps';
+
     #[\Override]
     public function uses_sections() {
         return true;
@@ -198,6 +207,8 @@ class format_waypoint extends core_courseformat\base {
             $options['badge' . $type . 'name'] = ['default' => '', 'type' => PARAM_TEXT];
         }
         $options['stepbadges'] = ['default' => 0, 'type' => PARAM_BOOL];
+        $options['partbadges'] = ['default' => 0, 'type' => PARAM_BOOL];
+        $options['subsectiondisplay'] = ['default' => self::SUBSECTIONS_GROUPS, 'type' => PARAM_ALPHA];
 
         if (!$foreditform) {
             return $options;
@@ -222,6 +233,17 @@ class format_waypoint extends core_courseformat\base {
                 'element_type' => 'advcheckbox',
                 'help' => 'focusmode',
             ],
+        ];
+
+        $edit['subsectiondisplay'] = [
+            'label' => new lang_string('subsectiondisplay', 'format_waypoint'),
+            'element_type' => 'select',
+            'element_attributes' => [[
+                self::SUBSECTIONS_GROUPS => new lang_string('subsectiondisplaygroups', 'format_waypoint'),
+                self::SUBSECTIONS_STEPS => new lang_string('subsectiondisplaysteps', 'format_waypoint'),
+                self::SUBSECTIONS_MERGED => new lang_string('subsectiondisplaymerged', 'format_waypoint'),
+            ]],
+            'help' => 'subsectiondisplay',
         ];
 
         if (branding::customisation_allowed()) {
@@ -292,9 +314,14 @@ class format_waypoint extends core_courseformat\base {
                 'element_type' => 'advcheckbox',
                 'help' => 'stepbadges',
             ];
+            $edit['partbadges'] = [
+                'label' => new lang_string('partbadges', 'format_waypoint'),
+                'element_type' => 'advcheckbox',
+                'help' => 'partbadges',
+            ];
         } else {
             foreach (array_keys($options) as $name) {
-                if (str_starts_with($name, 'badge') || $name === 'stepbadges') {
+                if (str_starts_with($name, 'badge') || in_array($name, ['stepbadges', 'partbadges'], true)) {
                     $edit[$name] = ['label' => '', 'element_type' => 'hidden'];
                 }
             }
@@ -394,7 +421,7 @@ class format_waypoint extends core_courseformat\base {
                 '',
                 html_writer::link($url, get_string('managecoursebadges', 'format_waypoint')),
             );
-            $this->move_element_after($mform, $elements, 'waypointmanagebadges', 'stepbadges');
+            $this->move_element_after($mform, $elements, 'waypointmanagebadges', 'partbadges');
         }
 
         return $elements;
@@ -486,6 +513,10 @@ class format_waypoint extends core_courseformat\base {
             if (array_key_exists($field, $data)) {
                 $data[$field] = branding::normalise_colour((string)$data[$field]) ?? '';
             }
+        }
+        $displays = [self::SUBSECTIONS_MERGED, self::SUBSECTIONS_GROUPS, self::SUBSECTIONS_STEPS];
+        if (array_key_exists('subsectiondisplay', $data) && !in_array($data['subsectiondisplay'], $displays, true)) {
+            $data['subsectiondisplay'] = self::SUBSECTIONS_GROUPS;
         }
         if (array_key_exists('layout', $data) && !in_array($data['layout'], [self::LAYOUT_PATH, self::LAYOUT_GRID], true)) {
             $data['layout'] = self::LAYOUT_PATH;

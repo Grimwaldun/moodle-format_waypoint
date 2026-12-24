@@ -22,7 +22,8 @@
  */
 
 /** Names of the available icons. */
-export type IconName = 'check' | 'lock' | 'play' | 'arrow-left' | 'arrow-right' | 'clock' | 'alert' | 'users' | 'focus';
+export type IconName = 'check' | 'lock' | 'play' | 'arrow-left' | 'arrow-right' | 'clock' | 'alert' | 'users' | 'focus'
+    | 'chevron-down' | 'chevron-right';
 
 const PATHS: Record<IconName, string> = {
     'check': 'M20 6 9 17l-5-5',
@@ -35,6 +36,8 @@ const PATHS: Record<IconName, string> = {
     'users': 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'
         + 'M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
     'focus': 'M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4',
+    'chevron-down': 'M6 9l6 6 6-6',
+    'chevron-right': 'M9 6l6 6-6 6',
 };
 
 interface IconProps {

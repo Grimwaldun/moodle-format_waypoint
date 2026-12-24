@@ -104,4 +104,47 @@ class structure {
         }
         return $ids;
     }
+
+    /**
+     * Subsections of a step, in display order.
+     *
+     * Moodle allows a single level of subsections, so a part never holds another part.
+     *
+     * @param section_info $section the step
+     * @return array[] each part as ['section' => section_info, 'cm' => cm_info, 'cms' => cm_info[]]
+     */
+    public static function get_step_parts(section_info $section): array {
+        $parts = [];
+        foreach ($section->get_sequence_cm_infos() as $cm) {
+            if ($cm->deletioninprogress) {
+                continue;
+            }
+            $delegated = $cm->get_delegated_section_info();
+            if (!$delegated) {
+                continue;
+            }
+            $cms = array_values(array_filter(
+                $delegated->get_sequence_cm_infos(),
+                fn(cm_info $subcm) => !$subcm->deletioninprogress && !$subcm->get_delegated_section_info(),
+            ));
+            $parts[] = ['section' => $delegated, 'cm' => $cm, 'cms' => $cms];
+        }
+        return $parts;
+    }
+
+    /**
+     * Ids of the trackable modules of a part.
+     *
+     * @param array $part a part, as returned by get_step_parts()
+     * @return int[]
+     */
+    public static function get_part_trackable_cmids(array $part): array {
+        $ids = [];
+        foreach ($part['cms'] as $cm) {
+            if (self::is_trackable($cm)) {
+                $ids[] = (int)$cm->id;
+            }
+        }
+        return $ids;
+    }
 }

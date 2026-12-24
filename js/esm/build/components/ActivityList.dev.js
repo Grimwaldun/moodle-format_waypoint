@@ -2,12 +2,14 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
 /**
- * Activity list of a step.
+ * Activity list of a step, grouped by part when the step has subsections.
  *
  * @module     format_waypoint/components/ActivityList
  * @copyright  2026 Waypoint contributors
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { useId, useState } from "react";
+import { groupActivities } from "../common/parts";
 import { useStrings } from "../common/strings";
 import Icon from "./Icon";
 function completionLabel(activity, t) {
@@ -23,9 +25,9 @@ function completionLabel(activity, t) {
   }
 }
 __name(completionLabel, "completionLabel");
-function ActivityList({ activities, onSelect, selected }) {
+function Items({ items, onSelect, selected, id }) {
   const t = useStrings();
-  return /* @__PURE__ */ jsxDEV("ol", { className: "waypoint-activity-list", children: activities.map((activity, index) => {
+  return /* @__PURE__ */ jsxDEV("ol", { className: "waypoint-activity-list", id, children: items.map(({ activity, index }) => {
     const label = completionLabel(activity, t);
     const classes = [
       "waypoint-activity",
@@ -36,36 +38,36 @@ function ActivityList({ activities, onSelect, selected }) {
     const content = /* @__PURE__ */ jsxDEV(Fragment, { children: [
       /* @__PURE__ */ jsxDEV("span", { className: "waypoint-activity-state", "aria-hidden": "true", children: activity.completion === "complete" && /* @__PURE__ */ jsxDEV(Icon, { name: "check", size: 14 }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
-        lineNumber: 74,
+        lineNumber: 92,
         columnNumber: 68
       }, this) }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
-        lineNumber: 73,
+        lineNumber: 91,
         columnNumber: 25
       }, this),
       /* @__PURE__ */ jsxDEV("img", { className: "waypoint-activity-icon", src: activity.iconurl, alt: "", width: 20, height: 20 }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
-        lineNumber: 76,
+        lineNumber: 94,
         columnNumber: 25
       }, this),
       /* @__PURE__ */ jsxDEV("span", { className: "waypoint-activity-type", children: activity.modfullname }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
-        lineNumber: 77,
+        lineNumber: 95,
         columnNumber: 25
       }, this),
       /* @__PURE__ */ jsxDEV("span", { className: "waypoint-activity-name", children: activity.name }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
-        lineNumber: 78,
+        lineNumber: 96,
         columnNumber: 25
       }, this),
       label && /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: label }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
-        lineNumber: 79,
+        lineNumber: 97,
         columnNumber: 35
       }, this)
     ] }, void 0, true, {
       fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
-      lineNumber: 72,
+      lineNumber: 90,
       columnNumber: 21
     }, this);
     let link;
@@ -83,7 +85,7 @@ function ActivityList({ activities, onSelect, selected }) {
         false,
         {
           fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
-          lineNumber: 85,
+          lineNumber: 103,
           columnNumber: 25
         },
         this
@@ -91,24 +93,175 @@ function ActivityList({ activities, onSelect, selected }) {
     } else if (activity.url) {
       link = /* @__PURE__ */ jsxDEV("a", { className: "waypoint-activity-link", href: activity.url, children: content }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
-        lineNumber: 95,
+        lineNumber: 113,
         columnNumber: 28
       }, this);
     } else {
       link = /* @__PURE__ */ jsxDEV("span", { className: "waypoint-activity-link", children: content }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
-        lineNumber: 97,
+        lineNumber: 115,
         columnNumber: 28
       }, this);
     }
     return /* @__PURE__ */ jsxDEV("li", { className: classes, "data-region": "waypoint-activity", "data-cmid": activity.id, children: link }, activity.id, false, {
       fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
-      lineNumber: 100,
+      lineNumber: 118,
       columnNumber: 21
     }, this);
   }) }, void 0, false, {
     fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
-    lineNumber: 62,
+    lineNumber: 80,
+    columnNumber: 9
+  }, this);
+}
+__name(Items, "Items");
+function PartGroup({ group, showStats, forceOpen, onSelect, selected }) {
+  const t = useStrings();
+  const listId = useId();
+  const { part, items } = group;
+  const locked = part.status === "locked";
+  const holdsFocus = items.some(({ activity, index }) => activity.next || index === selected);
+  const [open, setOpen] = useState(part.status === "current" || holdsFocus);
+  const expanded = !locked && (open || forceOpen);
+  const header = /* @__PURE__ */ jsxDEV(Fragment, { children: [
+    !forceOpen && locked && /* @__PURE__ */ jsxDEV(Icon, { name: "lock", size: 16 }, void 0, false, {
+      fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+      lineNumber: 149,
+      columnNumber: 38
+    }, this),
+    !forceOpen && !locked && /* @__PURE__ */ jsxDEV(Icon, { name: expanded ? "chevron-down" : "chevron-right", size: 16 }, void 0, false, {
+      fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+      lineNumber: 150,
+      columnNumber: 39
+    }, this),
+    /* @__PURE__ */ jsxDEV("span", { className: "waypoint-part-name", children: part.name }, void 0, false, {
+      fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+      lineNumber: 151,
+      columnNumber: 13
+    }, this),
+    showStats && part.completionrate !== null && /* @__PURE__ */ jsxDEV("span", { className: "waypoint-part-rate", children: t("ui:partcompletionrate", part.completionrate) }, void 0, false, {
+      fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+      lineNumber: 153,
+      columnNumber: 17
+    }, this),
+    !locked && part.total > 0 && /* @__PURE__ */ jsxDEV("span", { className: "waypoint-part-progress", children: [
+      part.completed,
+      "/",
+      part.total
+    ] }, void 0, true, {
+      fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+      lineNumber: 156,
+      columnNumber: 17
+    }, this),
+    part.status === "done" && /* @__PURE__ */ jsxDEV("span", { className: "waypoint-part-check", children: /* @__PURE__ */ jsxDEV(Icon, { name: "check", size: 14 }, void 0, false, {
+      fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+      lineNumber: 158,
+      columnNumber: 78
+    }, this) }, void 0, false, {
+      fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+      lineNumber: 158,
+      columnNumber: 40
+    }, this)
+  ] }, void 0, true, {
+    fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+    lineNumber: 148,
+    columnNumber: 9
+  }, this);
+  return /* @__PURE__ */ jsxDEV(
+    "div",
+    {
+      className: `waypoint-part waypoint-part-${part.status}`,
+      "data-region": "waypoint-part",
+      "data-partid": part.id,
+      "data-status": part.status,
+      children: [
+        locked || forceOpen ? /* @__PURE__ */ jsxDEV("div", { className: "waypoint-part-header", children: header }, void 0, false, {
+          fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+          lineNumber: 170,
+          columnNumber: 17
+        }, this) : /* @__PURE__ */ jsxDEV(
+          "button",
+          {
+            type: "button",
+            className: "waypoint-part-header",
+            "aria-expanded": expanded,
+            "aria-controls": listId,
+            onClick: () => setOpen(!expanded),
+            children: header
+          },
+          void 0,
+          false,
+          {
+            fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+            lineNumber: 172,
+            columnNumber: 17
+          },
+          this
+        ),
+        locked && part.availability && /* @__PURE__ */ jsxDEV("p", { className: "waypoint-part-availability", children: part.availability }, void 0, false, {
+          fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+          lineNumber: 182,
+          columnNumber: 45
+        }, this),
+        expanded && /* @__PURE__ */ jsxDEV(Items, { items, onSelect, selected, id: listId }, void 0, false, {
+          fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+          lineNumber: 183,
+          columnNumber: 26
+        }, this)
+      ]
+    },
+    void 0,
+    true,
+    {
+      fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+      lineNumber: 163,
+      columnNumber: 9
+    },
+    this
+  );
+}
+__name(PartGroup, "PartGroup");
+function ActivityList({
+  activities,
+  parts = [],
+  display = "merged",
+  showStats = false,
+  onlyPart = null,
+  onSelect,
+  selected
+}) {
+  const groups = groupActivities(activities, parts, display).filter((group) => onlyPart === null || group.part?.id === onlyPart);
+  if (groups.length === 1 && groups[0].part === null) {
+    return /* @__PURE__ */ jsxDEV(Items, { items: groups[0].items, onSelect, selected }, void 0, false, {
+      fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+      lineNumber: 198,
+      columnNumber: 16
+    }, this);
+  }
+  return /* @__PURE__ */ jsxDEV("div", { className: "waypoint-groups", children: groups.map((group) => group.part ? /* @__PURE__ */ jsxDEV(
+    PartGroup,
+    {
+      group,
+      showStats,
+      forceOpen: onlyPart !== null,
+      onSelect,
+      selected
+    },
+    group.part.id,
+    false,
+    {
+      fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+      lineNumber: 204,
+      columnNumber: 21
+    },
+    this
+  ) : /* @__PURE__ */ jsxDEV(Items, { items: group.items, onSelect, selected }, `direct-${group.items[0]?.index}`, false, {
+    fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+    lineNumber: 213,
+    columnNumber: 19
+  }, this)) }, void 0, false, {
+    fileName: "public/course/format/waypoint/js/esm/src/components/ActivityList.tsx",
+    lineNumber: 201,
     columnNumber: 9
   }, this);
 }

@@ -32,6 +32,9 @@ export type CompletionState = 'none' | 'incomplete' | 'complete' | 'failed';
 /** Layout of the step map. */
 export type Layout = 'path' | 'grid';
 
+/** How the subsections are displayed: merged into their step, as groups of activities, or as a small path. */
+export type SubsectionDisplay = 'merged' | 'groups' | 'steps';
+
 /** An activity of a step. */
 export interface Activity {
     id: number;
@@ -45,12 +48,31 @@ export interface Activity {
     completion: CompletionState;
     /** Whether this is the next activity to do in the course. */
     next: boolean;
+    /** Section id of the subsection holding the activity, 0 when it is placed directly in the step. */
+    partid: number;
+}
+
+/** A part of a step: one of its subsections. */
+export interface Part {
+    /** Section id of the subsection. */
+    id: number;
+    cmid: number;
+    name: string;
+    status: StepStatus;
+    availability: string;
+    completed: number;
+    total: number;
+    percentage: number;
+    activitycount: number;
+    badge: Badge | null;
+    /** Share of the learners who completed the part, only for the users who can follow the progress. */
+    completionrate: number | null;
 }
 
 /** A Moodle badge created by the format. */
 export interface Badge {
     id: number;
-    type: 'firststep' | 'halfway' | 'finisher' | 'step';
+    type: 'firststep' | 'halfway' | 'finisher' | 'step' | 'part';
     sectionid: number;
     name: string;
     description: string;
@@ -78,6 +100,7 @@ export interface Step {
     duration: string | null;
     activities: Activity[];
     activitycount: number;
+    parts: Part[];
     badge: Badge | null;
     /** Share of the learners who completed the step, only for the users who can follow the progress. */
     completionrate: number | null;
@@ -93,6 +116,8 @@ export interface Resume {
     url: string;
     stepname: string;
     stepnumber: number;
+    /** Name of the subsection holding the activity, if any. */
+    partname: string | null;
     duration: string | null;
 }
 
@@ -116,6 +141,7 @@ export interface PathwayProps {
     courseid: number;
     coursename: string;
     layout: Layout;
+    subsections: SubsectionDisplay;
     focusmode: boolean;
     /** Whether the user is a learner of the course, whose progress is tracked. */
     learner: boolean;

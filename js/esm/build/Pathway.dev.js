@@ -34,13 +34,26 @@ function Pathway(props) {
   if (focus) {
     const position = steps.findIndex((step2) => step2.id === focus.sectionid);
     const step = position >= 0 ? steps[position] : null;
-    return /* @__PURE__ */ jsxDEV(StringsContext.Provider, { value: t, children: /* @__PURE__ */ jsxDEV("div", { className: "waypoint-root", style, children: step ? /* @__PURE__ */ jsxDEV(FocusView, { step, nextStep: steps[position + 1] ?? null, backurl: focus.backurl }, void 0, false, {
+    return /* @__PURE__ */ jsxDEV(StringsContext.Provider, { value: t, children: /* @__PURE__ */ jsxDEV("div", { className: "waypoint-root", style, children: step ? /* @__PURE__ */ jsxDEV(
+      FocusView,
+      {
+        step,
+        nextStep: steps[position + 1] ?? null,
+        backurl: focus.backurl,
+        display: props.subsections,
+        showStats: props.stats !== null
+      },
+      void 0,
+      false,
+      {
+        fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
+        lineNumber: 62,
+        columnNumber: 29
+      },
+      this
+    ) : /* @__PURE__ */ jsxDEV("p", { className: "waypoint-empty", children: t("ui:noactivities") }, void 0, false, {
       fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-      lineNumber: 61,
-      columnNumber: 27
-    }, this) : /* @__PURE__ */ jsxDEV("p", { className: "waypoint-empty", children: t("ui:noactivities") }, void 0, false, {
-      fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-      lineNumber: 62,
+      lineNumber: 65,
       columnNumber: 27
     }, this) }, void 0, false, {
       fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
@@ -57,7 +70,7 @@ function Pathway(props) {
     /* @__PURE__ */ jsxDEV("div", { className: "waypoint-header", children: [
       /* @__PURE__ */ jsxDEV(Banner, { branding }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-        lineNumber: 74,
+        lineNumber: 77,
         columnNumber: 21
       }, this),
       /* @__PURE__ */ jsxDEV(
@@ -75,48 +88,60 @@ function Pathway(props) {
         false,
         {
           fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-          lineNumber: 75,
+          lineNumber: 78,
           columnNumber: 21
         },
         this
       )
     ] }, void 0, true, {
       fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-      lineNumber: 73,
+      lineNumber: 76,
       columnNumber: 17
     }, this),
     props.secondarynav && /* @__PURE__ */ jsxDEV("div", { className: "secondary-navigation waypoint-secondary-navigation d-print-none", children: /* @__PURE__ */ jsxDEV("div", { className: "secondarynav-tabbar navigation", children: /* @__PURE__ */ jsxDEV(Nav, { ...props.secondarynav }, void 0, false, {
       fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-      lineNumber: 88,
+      lineNumber: 91,
       columnNumber: 29
     }, this) }, void 0, false, {
       fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-      lineNumber: 87,
+      lineNumber: 90,
       columnNumber: 25
     }, this) }, void 0, false, {
       fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-      lineNumber: 86,
+      lineNumber: 89,
       columnNumber: 21
     }, this),
-    /* @__PURE__ */ jsxDEV(StepMap, { steps, layout: props.layout, showStats: props.stats !== null }, void 0, false, {
+    /* @__PURE__ */ jsxDEV(StepMap, { steps, layout: props.layout, showStats: props.stats !== null, display: props.subsections }, void 0, false, {
       fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-      lineNumber: 92,
+      lineNumber: 95,
       columnNumber: 17
     }, this),
     /* @__PURE__ */ jsxDEV("div", { className: "waypoint-columns", children: [
-      /* @__PURE__ */ jsxDEV("div", { className: "waypoint-column-main", children: current && /* @__PURE__ */ jsxDEV(CurrentStep, { step: current, focusmode: props.focusmode }, void 0, false, {
+      /* @__PURE__ */ jsxDEV("div", { className: "waypoint-column-main", children: current && /* @__PURE__ */ jsxDEV(
+        CurrentStep,
+        {
+          step: current,
+          focusmode: props.focusmode,
+          display: props.subsections,
+          showStats: props.stats !== null
+        },
+        void 0,
+        false,
+        {
+          fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
+          lineNumber: 99,
+          columnNumber: 29
+        },
+        this
+      ) }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-        lineNumber: 95,
-        columnNumber: 37
-      }, this) }, void 0, false, {
-        fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-        lineNumber: 94,
+        lineNumber: 97,
         columnNumber: 21
       }, this),
       /* @__PURE__ */ jsxDEV("div", { className: "waypoint-column-side", children: [
         props.stats && /* @__PURE__ */ jsxDEV(TeacherInsights, { students: props.stats.students, steps }, void 0, false, {
           fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-          lineNumber: 98,
+          lineNumber: 104,
           columnNumber: 41
         }, this),
         /* @__PURE__ */ jsxDEV(
@@ -130,28 +155,28 @@ function Pathway(props) {
           false,
           {
             fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-            lineNumber: 99,
+            lineNumber: 105,
             columnNumber: 25
           },
           this
         )
       ] }, void 0, true, {
         fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-        lineNumber: 97,
+        lineNumber: 103,
         columnNumber: 21
       }, this)
     ] }, void 0, true, {
       fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-      lineNumber: 93,
+      lineNumber: 96,
       columnNumber: 17
     }, this)
   ] }, void 0, true, {
     fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-    lineNumber: 72,
+    lineNumber: 75,
     columnNumber: 13
   }, this) }, void 0, false, {
     fileName: "public/course/format/waypoint/js/esm/src/Pathway.tsx",
-    lineNumber: 71,
+    lineNumber: 74,
     columnNumber: 9
   }, this);
 }

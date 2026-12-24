@@ -25,14 +25,18 @@
 
 import {useState} from 'react';
 import {useStrings} from '../common/strings';
-import type {Activity, Step} from '../common/types';
+import {showsParts} from '../common/parts';
+import type {Activity, Step, SubsectionDisplay} from '../common/types';
 import ActivityList from './ActivityList';
 import Icon from './Icon';
+import PartPath from './PartPath';
 
 interface FocusViewProps {
     step: Step;
     nextStep: Step | null;
     backurl: string;
+    display?: SubsectionDisplay;
+    showStats?: boolean;
 }
 
 /**
@@ -53,11 +57,19 @@ export function initialIndex(activities: Activity[]): number {
 /**
  * Renders the focus mode of a step.
  */
-export default function FocusView({step, nextStep, backurl}: FocusViewProps) {
+export default function FocusView({step, nextStep, backurl, display = 'merged', showStats = false}: FocusViewProps) {
     const t = useStrings();
     const [index, setIndex] = useState(() => initialIndex(step.activities));
     const activity = step.activities[index] ?? null;
     const isLast = index >= step.activities.length - 1;
+    const smallpath = display === 'steps' && showsParts(step, display);
+    // In the small path, picking a part opens its first activity.
+    const openPart = (partid: number) => {
+        const first = step.activities.findIndex((item) => item.partid === partid);
+        if (first >= 0) {
+            setIndex(first);
+        }
+    };
 
     return (
         <div className="waypoint-focus" data-region="waypoint-focus">
@@ -69,21 +81,27 @@ export default function FocusView({step, nextStep, backurl}: FocusViewProps) {
                 <div className="waypoint-focus-title">
                     <span className="waypoint-kicker">{t('ui:stepof', step.number)}</span>
                     <h2 className="waypoint-section-title">{step.name}</h2>
-                    <ol className="waypoint-segments" aria-label={t('ui:stepcompletion',
-                        {name: step.name, percentage: step.percentage})}>
-                        {step.activities.map((item, position) => (
-                            <li
-                                key={item.id}
-                                className={`waypoint-segment waypoint-segment-${item.completion}${position === index
-                                    ? ' waypoint-segment-selected' : ''}`}
-                            />
-                        ))}
-                    </ol>
+                    {smallpath ? (
+                        <PartPath parts={step.parts} selected={activity?.partid ?? 0} onSelect={openPart}
+                            showStats={showStats} />
+                    ) : (
+                        <ol className="waypoint-segments" aria-label={t('ui:stepcompletion',
+                            {name: step.name, percentage: step.percentage})}>
+                            {step.activities.map((item, position) => (
+                                <li
+                                    key={item.id}
+                                    className={`waypoint-segment waypoint-segment-${item.completion}${position === index
+                                        ? ' waypoint-segment-selected' : ''}`}
+                                />
+                            ))}
+                        </ol>
+                    )}
                 </div>
             </header>
             <div className="waypoint-focus-body">
                 <nav className="waypoint-focus-outline" aria-label={step.name}>
-                    <ActivityList activities={step.activities} onSelect={setIndex} selected={index} />
+                    <ActivityList activities={step.activities} parts={step.parts} display={display}
+                        showStats={showStats} onSelect={setIndex} selected={index} />
                 </nav>
                 <main className="waypoint-focus-main">
                     {activity ? (

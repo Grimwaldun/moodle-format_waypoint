@@ -1,8 +1,4 @@
 {
-  "Pathway": {
-    "eject": "risky",
-    "wrap": "safe"
-  },
   "components/ActivityList": {
     "eject": "safe",
     "wrap": "safe"
@@ -31,6 +27,10 @@
     "eject": "safe",
     "wrap": "safe"
   },
+  "components/PartPath": {
+    "eject": "safe",
+    "wrap": "safe"
+  },
   "components/ProgressRing": {
     "eject": "safe",
     "wrap": "safe"
@@ -45,6 +45,10 @@
   },
   "components/TeacherInsights": {
     "eject": "safe",
+    "wrap": "safe"
+  },
+  "Pathway": {
+    "eject": "risky",
     "wrap": "safe"
   }
 }

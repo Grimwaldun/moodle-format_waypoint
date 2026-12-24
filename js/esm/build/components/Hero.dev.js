@@ -11,6 +11,11 @@ import { jsxDEV } from "react/jsx-dev-runtime";
 import { useStrings } from "../common/strings";
 import Icon from "./Icon";
 import ProgressRing from "./ProgressRing";
+function resumeMeta(resume, t) {
+  const step = resume.stepname === t("ui:stepof", resume.stepnumber) ? resume.stepname : t("ui:resumetitle", { number: resume.stepnumber, name: resume.stepname });
+  return resume.partname ? t("ui:resumepart", { step, part: resume.partname }) : step;
+}
+__name(resumeMeta, "resumeMeta");
 function Hero({ coursename, learner, progress, remaining, resume, stats, steps }) {
   const t = useStrings();
   const overview = !learner && stats !== null;
@@ -18,65 +23,65 @@ function Hero({ coursename, learner, progress, remaining, resume, stats, steps }
     /* @__PURE__ */ jsxDEV("div", { className: "waypoint-hero-main", children: [
       /* @__PURE__ */ jsxDEV("p", { className: "waypoint-hero-kicker", children: t("ui:steps", steps.length) }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-        lineNumber: 42,
+        lineNumber: 56,
         columnNumber: 17
       }, this),
       /* @__PURE__ */ jsxDEV("h1", { id: "waypoint-hero-title", className: "waypoint-hero-title", children: coursename }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-        lineNumber: 43,
+        lineNumber: 57,
         columnNumber: 17
       }, this),
       resume && /* @__PURE__ */ jsxDEV("div", { className: "waypoint-resume", "data-region": "waypoint-resume", children: [
         /* @__PURE__ */ jsxDEV("span", { className: "waypoint-resume-icon", children: /* @__PURE__ */ jsxDEV(Icon, { name: "play", size: 22 }, void 0, false, {
           fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-          lineNumber: 46,
+          lineNumber: 60,
           columnNumber: 64
         }, this) }, void 0, false, {
           fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-          lineNumber: 46,
+          lineNumber: 60,
           columnNumber: 25
         }, this),
         /* @__PURE__ */ jsxDEV("div", { className: "waypoint-resume-text", children: [
           /* @__PURE__ */ jsxDEV("span", { className: "waypoint-resume-label", children: t("ui:resume") }, void 0, false, {
             fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-            lineNumber: 48,
+            lineNumber: 62,
             columnNumber: 29
           }, this),
           /* @__PURE__ */ jsxDEV("span", { className: "waypoint-resume-name", children: resume.name }, void 0, false, {
             fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-            lineNumber: 49,
+            lineNumber: 63,
             columnNumber: 29
           }, this),
-          /* @__PURE__ */ jsxDEV("span", { className: "waypoint-resume-meta", children: resume.stepname === t("ui:stepof", resume.stepnumber) ? resume.stepname : t("ui:resumetitle", { number: resume.stepnumber, name: resume.stepname }) }, void 0, false, {
+          /* @__PURE__ */ jsxDEV("span", { className: "waypoint-resume-meta", children: resumeMeta(resume, t) }, void 0, false, {
             fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-            lineNumber: 50,
+            lineNumber: 64,
             columnNumber: 29
           }, this)
         ] }, void 0, true, {
           fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-          lineNumber: 47,
+          lineNumber: 61,
           columnNumber: 25
         }, this),
         /* @__PURE__ */ jsxDEV("a", { className: "waypoint-resume-button", href: resume.url, "data-action": "waypoint-resume", children: [
           t("ui:continue"),
           /* @__PURE__ */ jsxDEV(Icon, { name: "arrow-right" }, void 0, false, {
             fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-            lineNumber: 58,
+            lineNumber: 70,
             columnNumber: 29
           }, this)
         ] }, void 0, true, {
           fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-          lineNumber: 56,
+          lineNumber: 68,
           columnNumber: 25
         }, this)
       ] }, void 0, true, {
         fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-        lineNumber: 45,
+        lineNumber: 59,
         columnNumber: 21
       }, this)
     ] }, void 0, true, {
       fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-      lineNumber: 41,
+      lineNumber: 55,
       columnNumber: 13
     }, this),
     /* @__PURE__ */ jsxDEV("div", { className: "waypoint-hero-progress", children: [
@@ -91,7 +96,7 @@ function Hero({ coursename, learner, progress, remaining, resume, stats, steps }
         false,
         {
           fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-          lineNumber: 65,
+          lineNumber: 77,
           columnNumber: 21
         },
         this
@@ -110,34 +115,35 @@ function Hero({ coursename, learner, progress, remaining, resume, stats, steps }
         false,
         {
           fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-          lineNumber: 71,
+          lineNumber: 83,
           columnNumber: 21
         },
         this
       ),
       overview && /* @__PURE__ */ jsxDEV("p", { className: "waypoint-hero-remaining", children: t("ui:studentsenrolled", stats.students) }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-        lineNumber: 78,
+        lineNumber: 90,
         columnNumber: 30
       }, this),
       !overview && remaining && /* @__PURE__ */ jsxDEV("p", { className: "waypoint-hero-remaining", children: t("ui:remaining", remaining) }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-        lineNumber: 79,
+        lineNumber: 91,
         columnNumber: 44
       }, this)
     ] }, void 0, true, {
       fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-      lineNumber: 63,
+      lineNumber: 75,
       columnNumber: 13
     }, this)
   ] }, void 0, true, {
     fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-    lineNumber: 40,
+    lineNumber: 54,
     columnNumber: 9
   }, this);
 }
 __name(Hero, "Hero");
 export {
-  Hero as default
+  Hero as default,
+  resumeMeta
 };
 //# sourceMappingURL=Hero.dev.js.map

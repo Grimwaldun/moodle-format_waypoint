@@ -22,20 +22,44 @@
  */
 
 import {useStrings} from '../common/strings';
-import type {Step} from '../common/types';
+import {useState} from 'react';
+import {initialPart, showsParts} from '../common/parts';
+import type {Step, SubsectionDisplay} from '../common/types';
 import ActivityList from './ActivityList';
 import Icon from './Icon';
+import PartPath from './PartPath';
 
 interface CurrentStepProps {
     step: Step;
     focusmode: boolean;
+    display?: SubsectionDisplay;
+    showStats?: boolean;
 }
 
 /**
  * Renders the activities of the current step.
  */
-export default function CurrentStep({step, focusmode}: CurrentStepProps) {
+export default function CurrentStep({step, focusmode, display = 'merged', showStats = false}: CurrentStepProps) {
     const t = useStrings();
+    const [part, setPart] = useState(() => initialPart(step.parts));
+    const smallpath = display === 'steps' && showsParts(step, display);
+    const direct = step.activities.filter((activity) => activity.partid === 0);
+
+    let list;
+    if (step.activities.length === 0 && step.parts.length === 0) {
+        list = <p className="waypoint-empty">{t('ui:noactivities')}</p>;
+    } else if (smallpath) {
+        list = (
+            <>
+                {direct.length > 0 && <ActivityList activities={direct} />}
+                <PartPath parts={step.parts} selected={part} onSelect={setPart} showStats={showStats} />
+                <ActivityList activities={step.activities} parts={step.parts} display={display} showStats={showStats}
+                    onlyPart={part} />
+            </>
+        );
+    } else {
+        list = <ActivityList activities={step.activities} parts={step.parts} display={display} showStats={showStats} />;
+    }
 
     return (
         <section className="waypoint-panel waypoint-current" aria-labelledby="waypoint-current-title"
@@ -52,9 +76,7 @@ export default function CurrentStep({step, focusmode}: CurrentStepProps) {
                     </a>
                 )}
             </div>
-            {step.activities.length > 0
-                ? <ActivityList activities={step.activities} />
-                : <p className="waypoint-empty">{t('ui:noactivities')}</p>}
+            {list}
         </section>
     );
 }
