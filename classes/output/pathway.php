@@ -24,6 +24,8 @@ use core\output\renderable;
 use core\output\renderer_base;
 use core\url;
 use core_courseformat\base as course_format;
+use core_courseformat\output\local\content\section\summary;
+use course_modinfo;
 use format_waypoint\local\badge_manager;
 use format_waypoint\local\branding;
 use format_waypoint\local\structure;
@@ -57,14 +59,18 @@ class pathway implements named_templatable, renderable {
 
     /** @var string[] Language strings used by the component. */
     protected const STRINGS = [
-        'activitiescount', 'activitycount', 'availabilitynote', 'average', 'averagelabel', 'badgeawarded',
-        'badgeearned', 'badgeearnedon', 'badgelocked', 'badges', 'badgesall', 'completed', 'completionrate',
+        'activitiescount', 'activitycount', 'availabilitynote', 'average', 'averagelabel', 'badgeawarded', 'badgeawardedone',
+        'badgeearned', 'badgeearnedon', 'badgelocked', 'badges', 'badgesall', 'completed', 'completionerror', 'completionrate',
         'continue', 'currentstep', 'dropoff', 'dropoffdesc', 'failed', 'focusback', 'focusmodeopen', 'focusnext',
-        'focusprevious', 'layoutgrid', 'layoutpath', 'nextstep', 'noactivities', 'openactivity', 'openstep',
+        'focusprevious', 'layoutgrid', 'layoutpath', 'markdone', 'marktodo', 'nextstep', 'noactivities', 'openactivity', 'openstep',
         'partcompletionrate', 'partcount', 'partscount', 'partslabel', 'pathway', 'progress', 'progresslabel', 'remaining',
         'resume', 'resumepart', 'resumetitle', 'statusavailable', 'statuscurrent', 'statusdone', 'statuslocked',
-        'stepcompletion', 'stepof', 'steps', 'studentsenrolled', 'teacherinsights', 'todo', 'viewlayout',
+        'stepcompletion', 'stepof', 'steps', 'stepsone',
+        'studentsenrolled', 'studentsenrolledone', 'teacherinsights', 'todo', 'viewlayout',
     ];
+
+    /** @var bool Whether the completion of the user is tracked. */
+    protected bool $learner = false;
 
     /** @var array|null The computed props, cached. */
     protected ?array $props = null;
@@ -109,6 +115,9 @@ class pathway implements named_templatable, renderable {
         $data = $props;
         foreach ($data['steps'] as $index => $step) {
             $data['steps'][$index]['groups'] = $this->group_activities($step, $props['subsections']);
+        }
+        if ($data['general']) {
+            $data['general']['groups'] = $this->group_activities($data['general'], $props['subsections']);
         }
         $focusstep = $this->get_focus_step($props);
         if ($focusstep) {
@@ -220,6 +229,8 @@ class pathway implements named_templatable, renderable {
         $foundcurrent = false;
         // Teachers and managers have no progress of their own: they see the progress of the learners instead.
         $learner = is_enrolled($context, $this->userid, 'moodle/course:isincompletionreports', true);
+        $this->learner = $learner;
+        [$focusid, $focuspartid] = $this->get_focus_section($modinfo);
 
         foreach (structure::get_steps($modinfo) as $section) {
             if (!$section->uservisible && empty($section->availableinfo)) {
@@ -254,14 +265,15 @@ class pathway implements named_templatable, renderable {
                 foreach ($step['activities'] as $index => $activity) {
                     if (
                         $activity['tracked'] && $activity['completion'] !== 'complete' && $activity['available']
-                            && $activity['url']
+                            && ($activity['url'] || $activity['manual'])
                     ) {
                         $resume = [
                             'cmid' => $activity['id'],
                             'name' => $activity['name'],
                             'modname' => $activity['modfullname'],
                             'iconurl' => $activity['iconurl'],
-                            'url' => $activity['url'],
+                            // Texts have no page of their own: they are ticked on the page of their step.
+                            'url' => $activity['url'] ?? $step['focusurl'],
                             'stepname' => $step['name'],
                             'stepnumber' => $step['number'],
                             'partname' => null,
@@ -276,6 +288,9 @@ class pathway implements named_templatable, renderable {
                         break;
                     }
                 }
+            }
+            if ($focusid ? $step['id'] === $focusid : $step['status'] === self::STATUS_CURRENT) {
+                $step = $this->add_contents($step, $section);
             }
             $steps[] = $step;
         }
@@ -299,6 +314,9 @@ class pathway implements named_templatable, renderable {
 
         $stats = $this->get_teacher_stats($steps, $context);
         if ($stats !== null) {
+            foreach ($badges as $index => $badge) {
+                $badges[$index]['issuedcount'] = $stats['awards'][$badge['id']] ?? 0;
+            }
             foreach ($steps as $index => $step) {
                 $steps[$index]['completionrate'] = $stats['rates'][$step['id']] ?? null;
                 $steps[$index]['dropoff'] = in_array($step['id'], $stats['dropoffs'], true);
@@ -309,9 +327,15 @@ class pathway implements named_templatable, renderable {
         }
 
         $focus = null;
-        if ($this->focussectionid) {
+        $general = $this->export_general_section($modinfo, $completion, array_column($steps, 'id'));
+        if ($focusid) {
+            if ($general && $general['id'] === $focusid) {
+                array_unshift($steps, $general);
+            }
+            $general = null;
             $focus = [
-                'sectionid' => $this->focussectionid,
+                'sectionid' => $focusid,
+                'partid' => $focuspartid,
                 'backurl' => (new url('/course/view.php', ['id' => $course->id]))->out(false),
             ];
         }
@@ -322,7 +346,7 @@ class pathway implements named_templatable, renderable {
 
         $this->props = [
             'courseid' => (int)$course->id,
-            'coursename' => format_string($course->fullname, true, ['context' => $context]),
+            'coursename' => structure::plain_text(format_string($course->fullname, true, ['context' => $context])),
             'layout' => $layout,
             'focusmode' => !empty($options['focusmode']),
             'learner' => $learner,
@@ -333,6 +357,7 @@ class pathway implements named_templatable, renderable {
             ],
             'remaining' => $hasdurations && $remainingminutes > 0 ? format_time($remainingminutes * MINSECS) : null,
             'resume' => $resume,
+            'general' => $general,
             'steps' => $steps,
             'subsections' => $this->get_subsection_display($options),
             'badges' => array_values(array_filter(
@@ -349,6 +374,63 @@ class pathway implements named_templatable, renderable {
             'strings' => $this->get_strings(),
         ];
         return $this->props;
+    }
+
+    /**
+     * The step shown in focus mode, and its part when the page is the one of a subsection.
+     *
+     * @param course_modinfo $modinfo the course information
+     * @return int[] the section id of the step and the one of the part, 0 when there is none
+     */
+    protected function get_focus_section(course_modinfo $modinfo): array {
+        if (!$this->focussectionid) {
+            return [0, 0];
+        }
+        $section = $modinfo->get_section_info_by_id($this->focussectionid);
+        $parent = $section?->get_component_instance()?->get_parent_section();
+        return $parent ? [(int)$parent->id, (int)$section->id] : [$this->focussectionid, 0];
+    }
+
+    /**
+     * Exports the general section when it has something to show but is not a step.
+     *
+     * @param course_modinfo $modinfo the course information
+     * @param completion_info $completion the completion helper
+     * @param int[] $stepids the section ids of the steps
+     * @return array|null
+     */
+    protected function export_general_section(course_modinfo $modinfo, completion_info $completion, array $stepids): ?array {
+        $section = $modinfo->get_section_info(0);
+        if (!$section || !$section->uservisible || in_array((int)$section->id, $stepids, true)) {
+            return null;
+        }
+        $general = $this->add_contents($this->export_step($section, $completion), $section);
+        return $general['activities'] || $general['summary'] !== '' ? $general : null;
+    }
+
+    /**
+     * Adds the texts of a step: its summary, and the texts and descriptions shown with its activities.
+     *
+     * Only the steps whose activities are listed on the page need them.
+     *
+     * @param array $step the exported step
+     * @param section_info $section the section
+     * @return array the step
+     */
+    protected function add_contents(array $step, section_info $section): array {
+        if ($step['status'] === self::STATUS_LOCKED) {
+            return $step;
+        }
+        $summary = (new summary($this->format, $section))->format_summary_text();
+        $step['summary'] = html_is_blank($summary) ? '' : $summary;
+        $modinfo = $section->modinfo;
+        foreach ($step['activities'] as $index => $activity) {
+            $cm = $modinfo->get_cm($activity['id']);
+            if ($cm->uservisible) {
+                $step['activities'][$index]['content'] = $cm->get_formatted_content(['overflowdiv' => true, 'noclean' => true]);
+            }
+        }
+        return $step;
     }
 
     /**
@@ -398,7 +480,7 @@ class pathway implements named_templatable, renderable {
             $parts[(int)$delegated->id] = [
                 'id' => (int)$delegated->id,
                 'cmid' => (int)$part['cm']->id,
-                'name' => $part['cm']->get_formatted_name(),
+                'name' => structure::plain_text($part['cm']->get_formatted_name()),
                 'status' => $partlocked ? self::STATUS_LOCKED : self::STATUS_AVAILABLE,
                 'availability' => $partlocked ? $this->availability_text($delegated) : '',
                 'completed' => 0,
@@ -413,6 +495,7 @@ class pathway implements named_templatable, renderable {
         $activities = [];
         $done = 0;
         $tracked = 0;
+        $activitycount = 0;
         $allcms = structure::get_step_cms($section);
         foreach ($allcms as $cm) {
             $partid = $partofcm[$cm->id] ?? 0;
@@ -430,7 +513,7 @@ class pathway implements named_templatable, renderable {
                 continue;
             }
             $istracked = structure::is_trackable($cm) && $completion->is_enabled($cm);
-            if (!$istracked && !$cm->url) {
+            if (!$istracked && !$cm->url && (string)$cm->content === '') {
                 continue;
             }
             $activity = $this->export_activity($cm, $istracked, $completion);
@@ -441,8 +524,11 @@ class pathway implements named_templatable, renderable {
                     $done++;
                 }
             }
+            // Texts that are not tracked are shown, but they are not activities to do.
+            $counts = $istracked || $cm->url;
+            $activitycount += $counts ? 1 : 0;
             if ($partid) {
-                $parts[$partid]['activitycount']++;
+                $parts[$partid]['activitycount'] += $counts ? 1 : 0;
                 if ($istracked) {
                     $parts[$partid]['total']++;
                     if ($activity['completion'] === 'complete') {
@@ -476,11 +562,12 @@ class pathway implements named_templatable, renderable {
         return [
             'id' => (int)$section->id,
             'number' => (int)$section->sectionnum,
-            'name' => $this->format->get_section_name($section),
+            'name' => structure::plain_text($this->format->get_section_name($section)),
+            'summary' => '',
             'url' => $this->format->get_view_url($section, ['navigation' => true])->out(false),
             'focusurl' => (new url('/course/section.php', ['id' => $section->id]))->out(false),
             'status' => $status,
-            'availability' => trim($availability),
+            'availability' => $availability,
             'completed' => $done,
             'total' => $tracked,
             'percentage' => $tracked > 0 ? (int)floor(100 * $done / $tracked) : 0,
@@ -489,7 +576,7 @@ class pathway implements named_templatable, renderable {
             'activities' => $locked ? [] : $activities,
             'activitycount' => $locked
                 ? count(array_filter($allcms, fn($cm) => $cm->visible && ($cm->url || structure::is_trackable($cm))))
-                : count($activities) + array_sum(array_map(
+                : $activitycount + array_sum(array_map(
                     fn($part) => $part['status'] === self::STATUS_LOCKED ? $part['activitycount'] : 0,
                     $parts,
                 )),
@@ -501,17 +588,16 @@ class pathway implements named_templatable, renderable {
     }
 
     /**
-     * Plain text explaining why a section or a subsection is not available.
+     * Plain text explaining why a section, a subsection or an activity is not available.
      *
-     * @param section_info $section the section
+     * @param section_info|cm_info $item the section or the course module
      * @return string
      */
-    protected function availability_text(section_info $section): string {
-        if ($section->available || empty($section->availableinfo)) {
+    protected function availability_text(section_info|cm_info $item): string {
+        if ($item->available || empty($item->availableinfo)) {
             return '';
         }
-        $info = \core_availability\info::format_info($section->availableinfo, $section->course);
-        return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($info), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        return structure::plain_text(\core_availability\info::format_info($item->availableinfo, $item->course));
     }
 
     /**
@@ -523,6 +609,8 @@ class pathway implements named_templatable, renderable {
      * @return array
      */
     protected function export_activity(cm_info $cm, bool $tracked, completion_info $completion): array {
+        global $USER;
+
         $state = 'none';
         if ($tracked) {
             $data = $completion->get_data($cm, false, $this->userid);
@@ -534,12 +622,17 @@ class pathway implements named_templatable, renderable {
         }
         return [
             'id' => (int)$cm->id,
-            'name' => $cm->get_formatted_name(),
+            'name' => structure::plain_text($cm->get_formatted_name()),
             'modname' => $cm->modname,
             'modfullname' => (string)$cm->get_module_type_name(),
             'iconurl' => $cm->get_icon_url()->out(false),
             'url' => ($cm->uservisible && $cm->url) ? $cm->url->out(false) : null,
             'available' => (bool)$cm->available,
+            'availability' => $this->availability_text($cm),
+            'content' => '',
+            // Whether the user can tick the activity as done.
+            'manual' => $tracked && $cm->uservisible && $this->learner && $this->userid === (int)$USER->id
+                && (int)$cm->completion === COMPLETION_TRACKING_MANUAL,
             'tracked' => $tracked,
             'completion' => $state,
             'next' => false,
@@ -553,6 +646,8 @@ class pathway implements named_templatable, renderable {
      * A step is completed by a learner when all its tracked activities are complete. A drop-off is a step
      * completed by less than half of the learners while the previous step was completed by most of them.
      *
+     * With separate groups, only the learners of the groups of the user count, unless they can access all groups.
+     *
      * @param array $steps the exported steps
      * @param context_course $context the course context
      * @return array|null null when the user cannot see the statistics
@@ -564,7 +659,22 @@ class pathway implements named_templatable, renderable {
             return null;
         }
 
-        [$enrolledsql, $enrolledparams] = get_enrolled_sql($context, 'moodle/course:isincompletionreports', 0, true);
+        $groupids = 0;
+        if (
+            groups_get_course_groupmode($this->format->get_course()) == SEPARATEGROUPS
+                && !has_capability('moodle/site:accessallgroups', $context, $this->userid)
+        ) {
+            $groupids = array_keys(groups_get_all_groups($context->instanceid, $this->userid, 0, 'g.id'));
+            if (!$groupids) {
+                return ['students' => 0, 'rates' => [], 'partrates' => [], 'dropoffs' => [], 'average' => 0, 'awards' => []];
+            }
+        }
+        [$enrolledsql, $enrolledparams] = get_enrolled_sql(
+            $context,
+            'moodle/course:isincompletionreports',
+            $groupids,
+            true,
+        );
         $students = (int)$DB->count_records_sql("SELECT COUNT(1) FROM ($enrolledsql) e", $enrolledparams);
 
         $rates = [];
@@ -633,12 +743,23 @@ class pathway implements named_templatable, renderable {
             $average = (int)floor(100 * $DB->count_records_sql($sql, $params) / ($students * count($allcmids)));
         }
 
+        $awards = $DB->get_records_sql_menu(
+            "SELECT bi.badgeid, COUNT(1)
+               FROM {badge_issued} bi
+               JOIN {badge} b ON b.id = bi.badgeid
+               JOIN ($enrolledsql) e ON e.id = bi.userid
+              WHERE b.courseid = :badgecourseid
+           GROUP BY bi.badgeid",
+            $enrolledparams + ['badgecourseid' => $context->instanceid],
+        );
+
         return [
             'students' => $students,
             'rates' => $rates,
             'partrates' => $partrates,
             'dropoffs' => $dropoffs,
             'average' => $average,
+            'awards' => array_map('intval', $awards),
         ];
     }
 

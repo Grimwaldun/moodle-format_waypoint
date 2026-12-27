@@ -149,6 +149,60 @@ class branding {
     }
 
     /**
+     * Mixes a colour with white until it is readable on the given backgrounds.
+     *
+     * @param string $colour a valid colour
+     * @param float $amount the smallest amount of white
+     * @param string[] $backgrounds the background colours
+     * @return string the resulting colour, white when no tint is readable
+     */
+    public static function readable_tint(string $colour, float $amount, array $backgrounds): string {
+        for (; $amount < 1; $amount += 0.05) {
+            $tint = self::tint($colour, $amount);
+            $ratios = array_map(fn($background) => self::contrast_ratio($tint, $background), $backgrounds);
+            if (min($ratios) >= self::MIN_CONTRAST) {
+                return $tint;
+            }
+        }
+        return '#FFFFFF';
+    }
+
+    /**
+     * Mixes a colour with white, keeping the colour itself readable on the result.
+     *
+     * @param string $colour a valid colour
+     * @param float $amount the smallest amount of white
+     * @return string the resulting background colour
+     */
+    public static function readable_background(string $colour, float $amount): string {
+        for (; $amount < 1; $amount += 0.01) {
+            $tint = self::tint($colour, $amount);
+            if (self::contrast_ratio($colour, $tint) >= self::MIN_CONTRAST) {
+                return $tint;
+            }
+        }
+        return '#FFFFFF';
+    }
+
+    /**
+     * Background of the panels placed on the banner colour: slightly lighter, or darker when white text needs it.
+     *
+     * @param string $banner a valid colour
+     * @return string the resulting colour
+     */
+    public static function panel_colour(string $banner): string {
+        $lighter = self::tint($banner, 0.08);
+        if (self::has_sufficient_contrast($lighter)) {
+            return $lighter;
+        }
+        $darker = '#';
+        foreach (str_split(substr(self::normalise_colour($banner) ?? self::DEFAULT_BANNER_COLOUR, 1), 2) as $hex) {
+            $darker .= sprintf('%02X', (int)round(hexdec($hex) * 0.82));
+        }
+        return $darker;
+    }
+
+    /**
      * Whether teachers may change the colours of their courses.
      *
      * @return bool
@@ -308,13 +362,18 @@ class branding {
      */
     public function export(): array {
         $accent = $this->get_accent();
+        $banner = $this->get_banner_colour();
+        $panel = self::panel_colour($banner);
         $bannerurl = $this->get_banner_url();
         return [
             'accent' => $accent,
-            'accentsoft' => self::tint($accent, 0.9),
+            'accentsoft' => self::readable_background($accent, 0.9),
             'accentring' => self::tint($accent, 0.8),
             'accentlight' => self::tint($accent, 0.55),
-            'bannercolor' => $this->get_banner_colour(),
+            'bannercolor' => $banner,
+            'bannerpanel' => $panel,
+            'bannerlight' => self::readable_tint($accent, 0.55, [$banner, $panel]),
+            'bannermuted' => self::readable_tint('#C9CCD4', 0, [$banner, $panel]),
             'bannerurl' => $bannerurl ? $bannerurl->out(false) : null,
             'bannerheight' => $this->get_banner_height(),
             'bannerposition' => $this->get_banner_position(),
@@ -334,6 +393,9 @@ class branding {
             '--waypoint-accent-ring: ' . $data['accentring'],
             '--waypoint-accent-light: ' . $data['accentlight'],
             '--waypoint-banner: ' . $data['bannercolor'],
+            '--waypoint-banner-panel: ' . $data['bannerpanel'],
+            '--waypoint-banner-light: ' . $data['bannerlight'],
+            '--waypoint-banner-muted: ' . $data['bannermuted'],
         ]);
     }
 }

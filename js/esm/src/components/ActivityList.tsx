@@ -25,6 +25,8 @@ import {useId, useState} from 'react';
 import {groupActivities, type ActivityGroup} from '../common/parts';
 import {useStrings} from '../common/strings';
 import type {Activity, Part, SubsectionDisplay} from '../common/types';
+import CompletionButton from './CompletionButton';
+import FormattedContent from './FormattedContent';
 import Icon from './Icon';
 
 interface ActivityListProps {
@@ -86,6 +88,16 @@ function Items({items, onSelect, selected, id}: ItemsProps) {
                     activity.next ? 'waypoint-activity-next' : '',
                     selected === index ? 'waypoint-activity-selected' : '',
                 ].filter(Boolean).join(' ');
+                const classNames = activity.url ? classes : `${classes} waypoint-activity-text`;
+                // A text has no page to open: outside the outline of the focus mode, it is shown instead of its name.
+                if (!onSelect && !activity.url && activity.content) {
+                    return (
+                        <li key={activity.id} className={classNames} data-region="waypoint-activity" data-cmid={activity.id}>
+                            <FormattedContent html={activity.content} />
+                            <CompletionButton activity={activity} />
+                        </li>
+                    );
+                }
                 const content = (
                     <>
                         <span className="waypoint-activity-state" aria-hidden="true">
@@ -115,8 +127,12 @@ function Items({items, onSelect, selected, id}: ItemsProps) {
                     link = <span className="waypoint-activity-link">{content}</span>;
                 }
                 return (
-                    <li key={activity.id} className={classes} data-region="waypoint-activity" data-cmid={activity.id}>
+                    <li key={activity.id} className={classNames} data-region="waypoint-activity" data-cmid={activity.id}>
                         {link}
+                        {!onSelect && activity.content && <FormattedContent html={activity.content} />}
+                        {!onSelect && activity.availability && (
+                            <p className="waypoint-activity-availability">{activity.availability}</p>
+                        )}
                     </li>
                 );
             })}

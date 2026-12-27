@@ -284,7 +284,7 @@ class format_waypoint extends core_courseformat\base {
             ]],
         ];
 
-        if (badge_manager::badges_available()) {
+        if ($this->can_choose_badges()) {
             $edit['badgesenabled'] = [
                 'label' => new lang_string('badgesenabled', 'format_waypoint'),
                 'element_type' => 'advcheckbox',
@@ -320,10 +320,8 @@ class format_waypoint extends core_courseformat\base {
                 'help' => 'partbadges',
             ];
         } else {
-            foreach (array_keys($options) as $name) {
-                if (str_starts_with($name, 'badge') || in_array($name, ['stepbadges', 'partbadges'], true)) {
-                    $edit[$name] = ['label' => '', 'element_type' => 'hidden'];
-                }
+            foreach (badge_manager::get_option_names() as $name) {
+                $edit[$name] = ['label' => '', 'element_type' => 'hidden'];
             }
         }
 
@@ -354,7 +352,7 @@ class format_waypoint extends core_courseformat\base {
             ],
             'stepbadge' => ['label' => '', 'element_type' => 'hidden'],
         ];
-        if (badge_manager::badges_available()) {
+        if ($this->can_choose_badges()) {
             $edit['stepbadge'] = [
                 'label' => new lang_string('stepbadge', 'format_waypoint'),
                 'element_type' => 'advcheckbox',
@@ -362,6 +360,17 @@ class format_waypoint extends core_courseformat\base {
             ];
         }
         return array_merge_recursive($options, $edit);
+    }
+
+    /**
+     * Whether the badge options are offered to the current user.
+     *
+     * The category of a course that does not exist yet is unknown here: the options are then checked when they are saved.
+     *
+     * @return bool
+     */
+    protected function can_choose_badges(): bool {
+        return badge_manager::badges_available() && (!$this->courseid || badge_manager::can_configure($this->courseid));
     }
 
     /**
@@ -412,7 +421,7 @@ class format_waypoint extends core_courseformat\base {
             $this->move_element_after($mform, $elements, self::BANNER_FIELD, 'bannercolor');
         }
 
-        if ($this->courseid && badge_manager::badges_available()) {
+        if ($this->courseid && $this->can_choose_badges()) {
             require_once($CFG->libdir . '/badgeslib.php');
             $url = new moodle_url('/badges/index.php', ['type' => BADGE_TYPE_COURSE, 'id' => $this->courseid]);
             $elements[] = $mform->addElement(
@@ -509,6 +518,11 @@ class format_waypoint extends core_courseformat\base {
             }
         }
 
+        // Badges are created and enabled from these options, so they need the capabilities of the core badge pages.
+        if ($this->courseid && !badge_manager::can_configure($this->courseid)) {
+            $data = array_diff_key($data, array_flip(badge_manager::get_option_names()));
+        }
+
         foreach (['accentcolor', 'bannercolor'] as $field) {
             if (array_key_exists($field, $data)) {
                 $data[$field] = branding::normalise_colour((string)$data[$field]) ?? '';
@@ -552,6 +566,9 @@ class format_waypoint extends core_courseformat\base {
         $data = (array)$data;
         if (array_key_exists('estimatedduration', $data)) {
             $data['estimatedduration'] = max(0, (int)$data['estimatedduration']);
+        }
+        if ($this->courseid && array_key_exists('stepbadge', $data) && !badge_manager::can_configure($this->courseid)) {
+            unset($data['stepbadge']);
         }
         $changed = parent::update_section_format_options($data);
         if ($this->courseid) {

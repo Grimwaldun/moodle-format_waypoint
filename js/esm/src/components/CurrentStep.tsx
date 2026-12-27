@@ -26,6 +26,7 @@ import {useState} from 'react';
 import {initialPart, showsParts} from '../common/parts';
 import type {Step, SubsectionDisplay} from '../common/types';
 import ActivityList from './ActivityList';
+import FormattedContent from './FormattedContent';
 import Icon from './Icon';
 import PartPath from './PartPath';
 
@@ -67,7 +68,7 @@ export default function CurrentStep({step, focusmode, display = 'merged', showSt
             <div className="waypoint-section-header">
                 <div>
                     <p className="waypoint-kicker">{t('ui:currentstep')}</p>
-                    <h3 id="waypoint-current-title" className="waypoint-section-title">{step.name}</h3>
+                    <h2 id="waypoint-current-title" className="waypoint-section-title">{step.name}</h2>
                 </div>
                 {focusmode && (
                     <a className="waypoint-secondary-button" href={step.focusurl} data-action="waypoint-focus">
@@ -76,6 +77,7 @@ export default function CurrentStep({step, focusmode, display = 'merged', showSt
                     </a>
                 )}
             </div>
+            {step.summary && <FormattedContent html={step.summary} />}
             {list}
         </section>
     );

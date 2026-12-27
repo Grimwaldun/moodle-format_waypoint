@@ -84,7 +84,7 @@ Feature: Learners follow their progress on the learning path
     And I toggle the manual completion state of "Chart types"
     And I log out
     When I am on the "Course 1" "Course" page logged in as "teacher1"
-    Then I should see "1 learners enrolled" in the "[data-region='waypoint-insights']" "css_element"
+    Then I should see "1 learner enrolled" in the "[data-region='waypoint-insights']" "css_element"
     And I should see "Completed by 100 % of learners" in the "[data-region='waypoint-map'] li:first-child" "css_element"
     And I should see "Completed by 0 % of learners" in the "[data-region='waypoint-map'] li:nth-child(2)" "css_element"
 
@@ -95,3 +95,15 @@ Feature: Learners follow their progress on the learning path
     Then "[data-region='format-waypoint-editing']" "css_element" should exist
     And I should see "Why visualise" in the "Step 1" "section"
     And "[data-region='waypoint-map']" "css_element" should not exist
+
+  @javascript
+  Scenario: Learners read the texts of a step and tick them
+    Given the following "activities" exist:
+      | activity | name    | intro               | course | section | completion |
+      | label    | Reading | Read this carefully | C1     | 1       | 1          |
+      | label    | Welcome | Welcome to you all  | C1     | 0       | 0          |
+    When I am on the "Course 1" "Course" page logged in as "student1"
+    Then I should see "Welcome to you all" in the "[data-region='waypoint-general']" "css_element"
+    And I should see "Read this carefully" in the "[data-region='waypoint-current']" "css_element"
+    When I click on "Mark as done" "button" in the "[data-region='waypoint-current']" "css_element"
+    Then I should see "Mark as not done" in the "[data-region='waypoint-current']" "css_element"

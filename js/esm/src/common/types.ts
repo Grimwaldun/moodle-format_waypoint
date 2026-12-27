@@ -44,6 +44,12 @@ export interface Activity {
     iconurl: string;
     url: string | null;
     available: boolean;
+    /** Why the activity is not available, as plain text. */
+    availability: string;
+    /** Text or description shown with the activity, as HTML formatted by the server. Only for the steps detailed on the page. */
+    content: string;
+    /** Whether the user can tick the activity as done. */
+    manual: boolean;
     tracked: boolean;
     completion: CompletionState;
     /** Whether this is the next activity to do in the course. */
@@ -79,8 +85,8 @@ export interface Badge {
     imageurl: string;
     issued: boolean;
     dateissued: string | null;
-    /** Number of users who earned the badge. */
-    issuedcount: number;
+    /** Number of learners who earned the badge, only for the users who can follow the progress. */
+    issuedcount: number | null;
     url: string;
 }
 
@@ -89,6 +95,8 @@ export interface Step {
     id: number;
     number: number;
     name: string;
+    /** Summary of the section, as HTML formatted by the server. Only for the steps detailed on the page. */
+    summary: string;
     url: string;
     focusurl: string;
     status: StepStatus;
@@ -128,6 +136,12 @@ export interface Branding {
     accentring: string;
     accentlight: string;
     bannercolor: string;
+    /** Background of the panels placed on the banner colour. */
+    bannerpanel: string;
+    /** Accent text on the banner colour. */
+    bannerlight: string;
+    /** Secondary text on the banner colour. */
+    bannermuted: string;
     bannerurl: string | null;
     bannerheight: 'none' | 'compact' | 'normal' | 'large';
     bannerposition: 'center' | 'top' | 'bottom';
@@ -148,12 +162,14 @@ export interface PathwayProps {
     progress: {completed: number; total: number; percentage: number};
     remaining: string | null;
     resume: Resume | null;
+    /** General section, when it is not a step but has something to show. */
+    general: Step | null;
     steps: Step[];
     badges: Badge[];
     badgesurl: string | null;
     branding: Branding;
     stats: {students: number; average: number} | null;
-    focus: {sectionid: number; backurl: string} | null;
+    focus: {sectionid: number; partid: number; backurl: string} | null;
     /** Secondary navigation of the course, shown below the hero instead of above the page content. */
     secondarynav?: NavProps | null;
     strings: Strings;

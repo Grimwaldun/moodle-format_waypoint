@@ -73,7 +73,10 @@ export default function PartPath({parts, selected, onSelect, showStats = false}:
                             <span className={`waypoint-connector waypoint-connector-${connectorState(part.status, next)}`} />
                         </div>
                         {locked ? (
-                            <div className="waypoint-partpath-label" title={part.availability}>{label}</div>
+                            <div className="waypoint-partpath-label">
+                                {label}
+                                {part.availability && <span className="waypoint-partpath-lock">{part.availability}</span>}
+                            </div>
                         ) : (
                             <button
                                 type="button"

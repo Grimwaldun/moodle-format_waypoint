@@ -18,6 +18,7 @@ namespace format_waypoint;
 
 use core\event\base as event_base;
 use core\event\course_deleted;
+use core\event\course_updated;
 use format_waypoint\local\badge_manager;
 use format_waypoint\task\sync_badges;
 
@@ -47,6 +48,24 @@ class observer {
             return;
         }
         sync_badges::queue((int)$event->courseid);
+    }
+
+    /**
+     * Disables the built-in badges of a course that leaves the format.
+     *
+     * @param course_updated $event the event
+     */
+    public static function course_updated(course_updated $event): void {
+        global $DB;
+
+        $courseid = (int)$event->objectid;
+        if (!badge_manager::has_mappings($courseid)) {
+            return;
+        }
+        // When the course uses the format, the badges are synchronised with its options.
+        if ($DB->get_field('course', 'format', ['id' => $courseid]) !== 'waypoint') {
+            (new badge_manager($courseid))->sync();
+        }
     }
 
     /**

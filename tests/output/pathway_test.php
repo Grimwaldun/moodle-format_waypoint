@@ -292,4 +292,190 @@ final class pathway_test extends \advanced_testcase {
         );
         $this->assertTrue($PAGE->has_secondary_navigation());
     }
+
+    /**
+     * With separate groups, teachers only see the statistics of the learners of their groups.
+     */
+    public function test_stats_follow_the_separate_groups(): void {
+        global $DB;
+        $generator = $this->getDataGenerator();
+        [$course, $cms] = $this->create_course();
+        $DB->set_field('course', 'groupmode', SEPARATEGROUPS, ['id' => $course->id]);
+        rebuild_course_cache($course->id, true);
+        $groups = [
+            $generator->create_group(['courseid' => $course->id]),
+            $generator->create_group(['courseid' => $course->id]),
+        ];
+        foreach ([0, 1, 1, 1] as $index => $group) {
+            $student = $generator->create_and_enrol($course, 'student');
+            groups_add_member($groups[$group], $student);
+            if ($index === 0) {
+                $this->complete($course, $cms[1][0], $student->id);
+                $this->complete($course, $cms[1][1], $student->id);
+            }
+        }
+        (new badge_manager($course->id))->sync();
+
+        $teacher = $generator->create_and_enrol($course, 'teacher');
+        $this->setUser($teacher);
+        $props = $this->props($course, $teacher);
+        $this->assertSame(['students' => 0, 'average' => 0], $props['stats'], 'A teacher without a group sees nobody');
+        $this->assertSame([0, 0, 0], array_column($props['badges'], 'issuedcount'));
+
+        groups_add_member($groups[0], $teacher);
+        $props = $this->props($course, $teacher);
+        $this->assertSame(1, $props['stats']['students']);
+        $this->assertSame(100, $props['steps'][0]['completionrate']);
+        $this->assertSame([1, 0, 0], array_column($props['badges'], 'issuedcount'));
+
+        $other = $generator->create_and_enrol($course, 'teacher');
+        groups_add_member($groups[1], $other);
+        $this->setUser($other);
+        $props = $this->props($course, $other);
+        $this->assertSame(3, $props['stats']['students']);
+        $this->assertSame(0, $props['steps'][0]['completionrate']);
+        $this->assertSame([0, 0, 0], array_column($props['badges'], 'issuedcount'));
+
+        // Editing teachers can access all groups.
+        $editor = $generator->create_and_enrol($course, 'editingteacher');
+        $this->setUser($editor);
+        $this->assertSame(4, $this->props($course, $editor)['stats']['students']);
+    }
+
+    /**
+     * Learners are not told how many users earned each badge.
+     */
+    public function test_learners_do_not_get_the_badge_counts(): void {
+        [$course] = $this->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->setUser($student);
+        $this->assertSame([null, null, null], array_column($this->props($course, $student)['badges'], 'issuedcount'));
+    }
+
+    /**
+     * Computes the props of a user.
+     *
+     * @param \stdClass $course the course
+     * @param \stdClass $user the user
+     * @param int|null $sectionid the step shown in focus mode
+     * @return array
+     */
+    protected function props(\stdClass $course, \stdClass $user, ?int $sectionid = null): array {
+        return (new pathway(course_get_format($course->id), (int)$user->id, $sectionid))->get_props();
+    }
+
+    /**
+     * Names are sent as plain text: React and Mustache escape them.
+     */
+    public function test_names_are_plain_text(): void {
+        global $PAGE;
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['format' => 'waypoint', 'numsections' => 1, 'enablecompletion' => 1,
+            'fullname' => 'R&D < <b>Labs</b>']);
+        $generator->create_module('page', ['course' => $course->id, 'section' => 1, 'name' => 'Q&A',
+            'completion' => COMPLETION_TRACKING_MANUAL]);
+        course_update_section($course, get_fast_modinfo($course)->get_section_info(1), ['name' => 'Sales & marketing']);
+        $student = $generator->create_and_enrol($course, 'student');
+        $this->setUser($student);
+
+        $props = $this->props($course, $student);
+        $this->assertStringStartsWith('R&D <', $props['coursename']);
+        $this->assertStringNotContainsString('&lt;', $props['coursename']);
+        $this->assertStringNotContainsString('<b>', $props['coursename']);
+        $this->assertSame('Sales & marketing', $props['steps'][0]['name']);
+        $this->assertSame('Q&A', $props['steps'][0]['activities'][0]['name']);
+        $this->assertSame('Q&A', $props['resume']['name']);
+
+        $PAGE->set_url('/course/view.php', ['id' => $course->id]);
+        $html = $PAGE->get_renderer('format_waypoint')->render(new pathway(course_get_format($course->id), (int)$student->id));
+        $this->assertStringContainsString('waypoint-step-name">Sales &amp; marketing<', $html);
+    }
+
+    /**
+     * Texts, descriptions and step summaries are shown, and texts tracked manually can be completed.
+     */
+    public function test_texts_and_summaries(): void {
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['format' => 'waypoint', 'numsections' => 2, 'enablecompletion' => 1]);
+        $generator->create_module('label', ['course' => $course->id, 'section' => 1, 'intro' => '<p>Read <em>this</em></p>']);
+        $tracked = $generator->create_module('label', ['course' => $course->id, 'section' => 1, 'intro' => 'Tick me',
+            'completion' => COMPLETION_TRACKING_MANUAL]);
+        $generator->create_module('page', ['course' => $course->id, 'section' => 1, 'name' => 'Page', 'intro' => 'About the page',
+            'showdescription' => 1]);
+        $section = get_fast_modinfo($course)->get_section_info(1);
+        course_update_section($course, $section, ['summary' => '<p>Goals of the step</p>', 'summaryformat' => FORMAT_HTML]);
+        $student = $generator->create_and_enrol($course, 'student');
+        $this->setUser($student);
+
+        $props = $this->props($course, $student);
+        $step = $props['steps'][0];
+        $this->assertStringContainsString('Goals of the step', $step['summary']);
+        $this->assertStringContainsString('Read <em>this</em>', $step['activities'][0]['content']);
+        $this->assertSame([false, true, false], array_column($step['activities'], 'manual'));
+        $this->assertStringContainsString('About the page', $step['activities'][2]['content']);
+        $this->assertSame(2, $step['activitycount'], 'Texts that are not tracked are not activities to do');
+
+        // The text to tick is the next thing to do, on the page of its step.
+        $this->assertSame((int)$tracked->cmid, $props['resume']['cmid']);
+        $this->assertSame($step['focusurl'], $props['resume']['url']);
+    }
+
+    /**
+     * Manual completion is not offered to the users who are not tracked.
+     */
+    public function test_manual_completion_is_for_learners(): void {
+        [$course] = $this->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->setUser($teacher);
+        $this->assertSame([false, false], array_column($this->props($course, $teacher)['steps'][0]['activities'], 'manual'));
+    }
+
+    /**
+     * A restricted activity tells why, and does not reveal its content.
+     */
+    public function test_restricted_activity(): void {
+        [$course, $cms] = $this->create_course();
+        $availability = json_encode(\core_availability\tree::get_root_json([
+            \availability_completion\condition::get_json($cms[1][0]->cmid, COMPLETION_COMPLETE),
+        ]));
+        $this->getDataGenerator()->create_module('page', ['course' => $course->id, 'section' => 1, 'name' => 'Later',
+            'intro' => 'Secret description', 'showdescription' => 1, 'availability' => $availability]);
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->setUser($student);
+        $activity = $this->props($course, $student)['steps'][0]['activities'][2];
+        $this->assertFalse($activity['available']);
+        $this->assertStringContainsString('Page 1', $activity['availability']);
+        $this->assertSame('', $activity['content']);
+    }
+
+    /**
+     * The general section has its own page, and is presented on the path when it is not a step.
+     */
+    public function test_general_section(): void {
+        global $PAGE;
+        [$course] = $this->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->setUser($student);
+        $this->assertNull($this->props($course, $student)['general'], 'Nothing to present');
+
+        $this->getDataGenerator()->create_module('forum', ['course' => $course->id, 'section' => 0, 'name' => 'News']);
+        $this->getDataGenerator()->create_module('label', ['course' => $course->id, 'section' => 0, 'intro' => 'Welcome!']);
+        $general = (int)get_fast_modinfo($course)->get_section_info(0)->id;
+
+        $props = $this->props($course, $student);
+        $this->assertCount(3, $props['steps']);
+        $this->assertSame($general, $props['general']['id']);
+        $this->assertSame('News', $props['general']['activities'][0]['name']);
+        $this->assertStringContainsString('Welcome!', $props['general']['activities'][1]['content']);
+
+        $props = $this->props($course, $student, $general);
+        $this->assertSame($general, $props['focus']['sectionid']);
+        $this->assertSame($general, $props['steps'][0]['id']);
+        $this->assertCount(2, $props['steps'][0]['activities']);
+
+        $PAGE->set_url('/course/view.php', ['id' => $course->id]);
+        $html = $PAGE->get_renderer('format_waypoint')->render(new pathway(course_get_format($course->id), (int)$student->id));
+        $this->assertStringContainsString('data-region="waypoint-general"', $html);
+        $this->assertMatchesRegularExpression('/<div class="waypoint-content">.*Welcome!/', $html);
+    }
 }

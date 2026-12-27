@@ -32,11 +32,16 @@ The technical name is `format_waypoint`. In English, the format is displayed as
 - **Focus mode**: a section page (`/course/section.php`) shows its activities one at a time.
   Moodle 5.3's linear navigation takes over inside the activities.
 - **Teacher insights**: completion rate of each step and an alert on drop-off points
-  (`report/progress:view` capability).
+  (`report/progress:view` capability). With separate groups, teachers who cannot access all groups
+  only see the learners of their own groups.
 - **Built-in badges**: "First steps", "Halfway", "Path completed" and one badge per step
   (optional). These are **real Moodle course badges**: Moodle awards them itself when activities
   are completed, they appear in the user profile and can be exported as Open Badges.
   Their criteria automatically follow the activities that have completion enabled.
+- **Texts and summaries**: section summaries, text and media areas and activity descriptions are
+  shown in the current step and in focus mode. Activities completed manually can be ticked there.
+  When the general section is not a step, it is presented above the map if it has a text, or next to
+  the badges if it only holds activities such as the announcements.
 - **Appearance** on two levels:
   - institution (site administration): primary colour, banner colour, default banner, permission
     to customise, rejection of low-contrast colours (WCAG 2.2 AA), enforced banner;
@@ -49,7 +54,8 @@ The technical name is `format_waypoint`. In English, the format is displayed as
 - **Editing**: in edit mode, Moodle's standard course editor is used, below the banner.
   All core editing features remain available.
 - **Loading and no JavaScript**: a loader is displayed until the React interface is mounted;
-  without JavaScript, a server-side rendering is displayed instead.
+  without JavaScript, or if the interface is not mounted after 8 seconds, a server-side rendering is
+  displayed instead.
 
 ## Installation
 
@@ -60,6 +66,8 @@ The technical name is `format_waypoint`. In English, the format is displayed as
 
 Built-in badges require badges and course badges to be enabled on the site
 (`enablebadges` and `badges_allowcoursebadges`), and activity completion to be enabled in the course.
+Their options are only offered to users who can create, configure and set the criteria of course badges
+(`moodle/badges:createbadge`, `configuredetails` and `configurecriteria`).
 
 The compiled `js/esm/build/` files are shipped with the plugin: nothing to build to use it.
 

@@ -45,8 +45,10 @@ export default function StepMap({steps, layout, showStats, display = 'merged'}: 
         <section className="waypoint-map" aria-labelledby="waypoint-map-title" data-region="waypoint-map">
             <div className="waypoint-section-header">
                 <div>
-                    <h3 id="waypoint-map-title" className="waypoint-section-title">{t('ui:pathway')}</h3>
-                    <p className="waypoint-section-subtitle">{t('ui:nextstep')}</p>
+                    <h2 id="waypoint-map-title" className="waypoint-section-title">{t('ui:pathway')}</h2>
+                    {steps.some((step) => step.status === 'locked') && (
+                        <p className="waypoint-section-subtitle">{t('ui:nextstep')}</p>
+                    )}
                 </div>
                 <div className="waypoint-toggle" role="group" aria-label={t('ui:viewlayout')}>
                     {layouts.map((value) => (

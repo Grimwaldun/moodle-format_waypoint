@@ -33,6 +33,19 @@ use section_info;
  */
 class structure {
     /**
+     * Turns a formatted name into plain text.
+     *
+     * The names formatted by Moodle are HTML, whereas React and Mustache escape what they display.
+     *
+     * @param string $html the formatted name
+     * @return string the text, on a single line
+     */
+    public static function plain_text(string $html): string {
+        $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return trim(preg_replace('/\s+/u', ' ', $text));
+    }
+
+    /**
      * Sections used as steps, in course order.
      *
      * @param course_modinfo $modinfo the course information

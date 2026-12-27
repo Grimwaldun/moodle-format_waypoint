@@ -14,9 +14,15 @@ import { useState } from "react";
 import { useStrings } from "../common/strings";
 import { showsParts } from "../common/parts";
 import ActivityList from "./ActivityList";
+import CompletionButton from "./CompletionButton";
+import FormattedContent from "./FormattedContent";
 import Icon from "./Icon";
 import PartPath from "./PartPath";
-function initialIndex(activities) {
+function initialIndex(activities, partid = 0) {
+  const inpart = activities.filter((activity) => activity.partid === partid);
+  if (partid && inpart.length > 0) {
+    return activities.indexOf(inpart[initialIndex(inpart)]);
+  }
   const next = activities.findIndex((activity) => activity.next);
   if (next >= 0) {
     return next;
@@ -25,41 +31,48 @@ function initialIndex(activities) {
   return incomplete >= 0 ? incomplete : 0;
 }
 __name(initialIndex, "initialIndex");
-function FocusView({ step, nextStep, backurl, display = "merged", showStats = false }) {
+function FocusView({
+  step,
+  partid = 0,
+  nextStep,
+  backurl,
+  display = "merged",
+  showStats = false
+}) {
   const t = useStrings();
-  const [index, setIndex] = useState(() => initialIndex(step.activities));
+  const [index, setIndex] = useState(() => initialIndex(step.activities, partid));
   const activity = step.activities[index] ?? null;
   const isLast = index >= step.activities.length - 1;
   const smallpath = display === "steps" && showsParts(step, display);
-  const openPart = /* @__PURE__ */ __name((partid) => {
-    const first = step.activities.findIndex((item) => item.partid === partid);
+  const openPart = /* @__PURE__ */ __name((id) => {
+    const first = step.activities.findIndex((item) => item.partid === id);
     if (first >= 0) {
       setIndex(first);
     }
   }, "openPart");
   return /* @__PURE__ */ jsxDEV("div", { className: "waypoint-focus", "data-region": "waypoint-focus", children: [
-    /* @__PURE__ */ jsxDEV("header", { className: "waypoint-focus-header", children: [
+    /* @__PURE__ */ jsxDEV("div", { className: "waypoint-focus-header", children: [
       /* @__PURE__ */ jsxDEV("a", { className: "waypoint-secondary-button", href: backurl, "data-action": "waypoint-focus-back", children: [
         /* @__PURE__ */ jsxDEV(Icon, { name: "arrow-left" }, void 0, false, {
           fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-          lineNumber: 78,
+          lineNumber: 89,
           columnNumber: 21
         }, this),
         t("ui:focusback")
       ] }, void 0, true, {
         fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-        lineNumber: 77,
+        lineNumber: 88,
         columnNumber: 17
       }, this),
       /* @__PURE__ */ jsxDEV("div", { className: "waypoint-focus-title", children: [
-        /* @__PURE__ */ jsxDEV("span", { className: "waypoint-kicker", children: t("ui:stepof", step.number) }, void 0, false, {
+        step.number > 0 && /* @__PURE__ */ jsxDEV("span", { className: "waypoint-kicker", children: t("ui:stepof", step.number) }, void 0, false, {
           fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-          lineNumber: 82,
-          columnNumber: 21
+          lineNumber: 93,
+          columnNumber: 41
         }, this),
         /* @__PURE__ */ jsxDEV("h2", { className: "waypoint-section-title", children: step.name }, void 0, false, {
           fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-          lineNumber: 83,
+          lineNumber: 94,
           columnNumber: 21
         }, this),
         smallpath ? /* @__PURE__ */ jsxDEV(
@@ -74,7 +87,7 @@ function FocusView({ step, nextStep, backurl, display = "merged", showStats = fa
           false,
           {
             fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-            lineNumber: 85,
+            lineNumber: 96,
             columnNumber: 25
           },
           this
@@ -90,24 +103,33 @@ function FocusView({ step, nextStep, backurl, display = "merged", showStats = fa
           false,
           {
             fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-            lineNumber: 91,
+            lineNumber: 102,
             columnNumber: 33
           },
           this
         )) }, void 0, false, {
           fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-          lineNumber: 88,
+          lineNumber: 99,
           columnNumber: 25
         }, this)
       ] }, void 0, true, {
         fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-        lineNumber: 81,
+        lineNumber: 92,
         columnNumber: 17
       }, this)
     ] }, void 0, true, {
       fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-      lineNumber: 76,
+      lineNumber: 87,
       columnNumber: 13
+    }, this),
+    step.summary && /* @__PURE__ */ jsxDEV("div", { className: "waypoint-focus-summary", children: /* @__PURE__ */ jsxDEV(FormattedContent, { html: step.summary }, void 0, false, {
+      fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
+      lineNumber: 112,
+      columnNumber: 70
+    }, this) }, void 0, false, {
+      fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
+      lineNumber: 112,
+      columnNumber: 30
     }, this),
     /* @__PURE__ */ jsxDEV("div", { className: "waypoint-focus-body", children: [
       /* @__PURE__ */ jsxDEV("nav", { className: "waypoint-focus-outline", "aria-label": step.name, children: /* @__PURE__ */ jsxDEV(
@@ -124,67 +146,95 @@ function FocusView({ step, nextStep, backurl, display = "merged", showStats = fa
         false,
         {
           fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-          lineNumber: 103,
+          lineNumber: 115,
           columnNumber: 21
         },
         this
       ) }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-        lineNumber: 102,
+        lineNumber: 114,
         columnNumber: 17
       }, this),
-      /* @__PURE__ */ jsxDEV("main", { className: "waypoint-focus-main", children: activity ? /* @__PURE__ */ jsxDEV("article", { className: "waypoint-focus-card", "data-region": "waypoint-focus-activity", "aria-live": "polite", children: [
+      /* @__PURE__ */ jsxDEV("div", { className: "waypoint-focus-main", children: activity ? /* @__PURE__ */ jsxDEV("article", { className: "waypoint-focus-card", "data-region": "waypoint-focus-activity", "aria-live": "polite", children: [
         /* @__PURE__ */ jsxDEV("span", { className: "waypoint-chip", children: activity.modfullname }, void 0, false, {
           fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-          lineNumber: 109,
+          lineNumber: 121,
           columnNumber: 29
         }, this),
-        /* @__PURE__ */ jsxDEV("h3", { className: "waypoint-focus-activity-name", children: activity.name }, void 0, false, {
+        /* @__PURE__ */ jsxDEV("h3", { className: activity.url || !activity.content ? "waypoint-focus-activity-name" : "visually-hidden", children: activity.name }, void 0, false, {
           fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-          lineNumber: 110,
+          lineNumber: 123,
           columnNumber: 29
         }, this),
         /* @__PURE__ */ jsxDEV("p", { className: "waypoint-focus-state", children: [
           activity.completion === "complete" && t("ui:completed"),
           activity.completion === "incomplete" && t("ui:todo"),
           activity.completion === "failed" && t("ui:failed"),
-          !activity.available && ` ${t("ui:availabilitynote")}`
+          !activity.available && ` ${activity.availability || t("ui:availabilitynote")}`
         ] }, void 0, true, {
           fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-          lineNumber: 111,
+          lineNumber: 126,
           columnNumber: 29
         }, this),
-        activity.url && /* @__PURE__ */ jsxDEV("a", { className: "waypoint-primary-button", href: activity.url, "data-action": "waypoint-open-activity", children: [
-          t("ui:openactivity"),
-          /* @__PURE__ */ jsxDEV(Icon, { name: "arrow-right" }, void 0, false, {
+        activity.content && /* @__PURE__ */ jsxDEV(FormattedContent, { html: activity.content }, activity.id, false, {
+          fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
+          lineNumber: 132,
+          columnNumber: 50
+        }, this),
+        /* @__PURE__ */ jsxDEV("div", { className: "waypoint-focus-actions", children: [
+          activity.url && /* @__PURE__ */ jsxDEV(
+            "a",
+            {
+              className: "waypoint-primary-button",
+              href: activity.url,
+              "data-action": "waypoint-open-activity",
+              children: [
+                t("ui:openactivity"),
+                /* @__PURE__ */ jsxDEV(Icon, { name: "arrow-right" }, void 0, false, {
+                  fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
+                  lineNumber: 138,
+                  columnNumber: 41
+                }, this)
+              ]
+            },
+            void 0,
+            true,
+            {
+              fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
+              lineNumber: 135,
+              columnNumber: 37
+            },
+            this
+          ),
+          /* @__PURE__ */ jsxDEV(CompletionButton, { activity }, activity.id, false, {
             fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-            lineNumber: 120,
-            columnNumber: 37
+            lineNumber: 141,
+            columnNumber: 33
           }, this)
         ] }, void 0, true, {
           fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-          lineNumber: 118,
-          columnNumber: 33
+          lineNumber: 133,
+          columnNumber: 29
         }, this)
       ] }, void 0, true, {
         fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-        lineNumber: 108,
+        lineNumber: 120,
         columnNumber: 25
       }, this) : /* @__PURE__ */ jsxDEV("p", { className: "waypoint-empty", children: t("ui:noactivities") }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-        lineNumber: 125,
+        lineNumber: 145,
         columnNumber: 25
       }, this) }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-        lineNumber: 106,
+        lineNumber: 118,
         columnNumber: 17
       }, this)
     ] }, void 0, true, {
       fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-      lineNumber: 101,
+      lineNumber: 113,
       columnNumber: 13
     }, this),
-    /* @__PURE__ */ jsxDEV("footer", { className: "waypoint-focus-footer", children: [
+    /* @__PURE__ */ jsxDEV("div", { className: "waypoint-focus-footer", children: [
       /* @__PURE__ */ jsxDEV(
         "button",
         {
@@ -196,7 +246,7 @@ function FocusView({ step, nextStep, backurl, display = "merged", showStats = fa
           children: [
             /* @__PURE__ */ jsxDEV(Icon, { name: "arrow-left" }, void 0, false, {
               fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-              lineNumber: 137,
+              lineNumber: 157,
               columnNumber: 21
             }, this),
             t("ui:focusprevious")
@@ -206,7 +256,7 @@ function FocusView({ step, nextStep, backurl, display = "merged", showStats = fa
         true,
         {
           fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-          lineNumber: 130,
+          lineNumber: 150,
           columnNumber: 17
         },
         this
@@ -215,12 +265,12 @@ function FocusView({ step, nextStep, backurl, display = "merged", showStats = fa
         t("ui:openstep", nextStep.name),
         /* @__PURE__ */ jsxDEV(Icon, { name: "arrow-right" }, void 0, false, {
           fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-          lineNumber: 143,
+          lineNumber: 163,
           columnNumber: 25
         }, this)
       ] }, void 0, true, {
         fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-        lineNumber: 141,
+        lineNumber: 161,
         columnNumber: 21
       }, this) : /* @__PURE__ */ jsxDEV(
         "button",
@@ -234,7 +284,7 @@ function FocusView({ step, nextStep, backurl, display = "merged", showStats = fa
             t("ui:focusnext"),
             /* @__PURE__ */ jsxDEV(Icon, { name: "arrow-right" }, void 0, false, {
               fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-              lineNumber: 154,
+              lineNumber: 174,
               columnNumber: 25
             }, this)
           ]
@@ -243,19 +293,19 @@ function FocusView({ step, nextStep, backurl, display = "merged", showStats = fa
         true,
         {
           fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-          lineNumber: 146,
+          lineNumber: 166,
           columnNumber: 21
         },
         this
       )
     ] }, void 0, true, {
       fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-      lineNumber: 129,
+      lineNumber: 149,
       columnNumber: 13
     }, this)
   ] }, void 0, true, {
     fileName: "public/course/format/waypoint/js/esm/src/components/FocusView.tsx",
-    lineNumber: 75,
+    lineNumber: 86,
     columnNumber: 9
   }, this);
 }

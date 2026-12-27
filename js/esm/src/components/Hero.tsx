@@ -53,7 +53,7 @@ export default function Hero({coursename, learner, progress, remaining, resume, 
     return (
         <section className="waypoint-hero" aria-labelledby="waypoint-hero-title" data-region="waypoint-hero">
             <div className="waypoint-hero-main">
-                <p className="waypoint-hero-kicker">{t('ui:steps', steps.length)}</p>
+                <p className="waypoint-hero-kicker">{steps.length === 1 ? t('ui:stepsone') : t('ui:steps', steps.length)}</p>
                 <h1 id="waypoint-hero-title" className="waypoint-hero-title">{coursename}</h1>
                 {resume && (
                     <div className="waypoint-resume" data-region="waypoint-resume">
@@ -87,7 +87,11 @@ export default function Hero({coursename, learner, progress, remaining, resume, 
                         caption={t('ui:completed')}
                     />
                 )}
-                {overview && <p className="waypoint-hero-remaining">{t('ui:studentsenrolled', stats.students)}</p>}
+                {overview && (
+                    <p className="waypoint-hero-remaining">
+                        {stats.students === 1 ? t('ui:studentsenrolledone') : t('ui:studentsenrolled', stats.students)}
+                    </p>
+                )}
                 {!overview && remaining && <p className="waypoint-hero-remaining">{t('ui:remaining', remaining)}</p>}
             </div>
         </section>

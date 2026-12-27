@@ -292,4 +292,20 @@ final class subsections_test extends \advanced_testcase {
         );
         $this->assertSame([], structure::get_part_trackable_cmids($parts[3]));
     }
+
+    /**
+     * The page of a subsection opens its step on that part.
+     */
+    public function test_focus_on_a_subsection(): void {
+        [$course, , $parta] = $this->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->setUser($student);
+        $props = (new pathway(course_get_format($course->id), (int)$student->id, (int)$parta[1]->id))->get_props();
+        $step = (int)get_fast_modinfo($course)->get_section_info(1)->id;
+        $this->assertSame($step, $props['focus']['sectionid']);
+        $this->assertSame((int)$parta[1]->id, $props['focus']['partid']);
+
+        $props = (new pathway(course_get_format($course->id), (int)$student->id, $step))->get_props();
+        $this->assertSame(0, $props['focus']['partid']);
+    }
 }

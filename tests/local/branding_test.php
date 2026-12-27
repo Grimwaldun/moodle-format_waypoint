@@ -171,4 +171,43 @@ final class branding_test extends \advanced_testcase {
         $this->assertSame(branding::DEFAULT_ACCENT, $data['accent']);
         $this->assertDoesNotMatchRegularExpression('/javascript|;\}/', $branding->get_css_variables());
     }
+
+    /**
+     * The colours derived from the accent and the banner stay readable, whatever the course colours.
+     *
+     * @param string $accent the accent colour
+     * @param string $banner the banner colour
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('readable_colours_provider')]
+    public function test_derived_colours_are_readable(string $accent, string $banner): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course(['format' => 'waypoint']);
+        course_get_format($course)->update_course_format_options(['accentcolor' => $accent, 'bannercolor' => $banner]);
+        $data = (new branding(course_get_format($course->id)))->export();
+        foreach (['bannercolor', 'bannerpanel'] as $background) {
+            foreach (['bannerlight', 'bannermuted'] as $text) {
+                $this->assertGreaterThanOrEqual(
+                    branding::MIN_CONTRAST,
+                    branding::contrast_ratio($data[$text], $data[$background]),
+                    "$text on $background",
+                );
+            }
+            $this->assertTrue(branding::has_sufficient_contrast($data[$background]), $background);
+        }
+        $this->assertGreaterThanOrEqual(branding::MIN_CONTRAST, branding::contrast_ratio($accent, $data['accentsoft']));
+    }
+
+    /**
+     * Colours accepted by the contrast check.
+     *
+     * @return array[]
+     */
+    public static function readable_colours_provider(): array {
+        return [
+            'defaults' => ['#4338CA', '#16181D'],
+            'same green' => ['#15803D', '#15803D'],
+            'lightest grey accepted' => ['#767676', '#767676'],
+            'black' => ['#000000', '#000000'],
+        ];
+    }
 }

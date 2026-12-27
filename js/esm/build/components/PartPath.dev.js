@@ -80,7 +80,14 @@ function PartPath({ parts, selected, onSelect, showStats = false }) {
             lineNumber: 66,
             columnNumber: 25
           }, this),
-          locked ? /* @__PURE__ */ jsxDEV("div", { className: "waypoint-partpath-label", title: part.availability, children: label }, void 0, false, {
+          locked ? /* @__PURE__ */ jsxDEV("div", { className: "waypoint-partpath-label", children: [
+            label,
+            part.availability && /* @__PURE__ */ jsxDEV("span", { className: "waypoint-partpath-lock", children: part.availability }, void 0, false, {
+              fileName: "public/course/format/waypoint/js/esm/src/components/PartPath.tsx",
+              lineNumber: 78,
+              columnNumber: 55
+            }, this)
+          ] }, void 0, true, {
             fileName: "public/course/format/waypoint/js/esm/src/components/PartPath.tsx",
             lineNumber: 76,
             columnNumber: 29
@@ -97,7 +104,7 @@ function PartPath({ parts, selected, onSelect, showStats = false }) {
             false,
             {
               fileName: "public/course/format/waypoint/js/esm/src/components/PartPath.tsx",
-              lineNumber: 78,
+              lineNumber: 81,
               columnNumber: 29
             },
             this

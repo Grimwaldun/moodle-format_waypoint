@@ -53,6 +53,13 @@ class badge_manager {
     /** @var string[] The badge types configured at course level. */
     public const COURSE_TYPES = [self::TYPE_FIRSTSTEP, self::TYPE_HALFWAY, self::TYPE_FINISHER];
 
+    /** @var string[] Capabilities needed to choose the badges of a course, as in the core badge pages. */
+    public const CAPABILITIES = [
+        'moodle/badges:createbadge',
+        'moodle/badges:configuredetails',
+        'moodle/badges:configurecriteria',
+    ];
+
     /** @var string Table mapping the badge types to Moodle badges. */
     protected const TABLE = 'format_waypoint_badges';
 
@@ -78,6 +85,49 @@ class badge_manager {
     public static function badges_available(): bool {
         global $CFG;
         return !empty($CFG->enablebadges) && !empty($CFG->badges_allowcoursebadges);
+    }
+
+    /**
+     * Whether the current user can choose the badges of a course.
+     *
+     * The user who has just created a course is not enrolled in it yet, so the role they are about to get counts.
+     *
+     * @param int $courseid the course id
+     * @return bool
+     */
+    public static function can_configure(int $courseid): bool {
+        $context = context_course::instance($courseid);
+        foreach (self::CAPABILITIES as $capability) {
+            if (!guess_if_creator_will_have_course_capability($capability, $context)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Names of the course options that choose the badges.
+     *
+     * @return string[]
+     */
+    public static function get_option_names(): array {
+        $names = ['badgesenabled', 'stepbadges', 'partbadges'];
+        foreach (self::COURSE_TYPES as $type) {
+            $names[] = 'badge' . $type;
+            $names[] = 'badge' . $type . 'name';
+        }
+        return $names;
+    }
+
+    /**
+     * Whether the format has created badges in a course.
+     *
+     * @param int $courseid the course id
+     * @return bool
+     */
+    public static function has_mappings(int $courseid): bool {
+        global $DB;
+        return $DB->record_exists(self::TABLE, ['courseid' => $courseid]);
     }
 
     /**
@@ -172,7 +222,7 @@ class badge_manager {
         foreach ($stepcmids as $sectionid => $cmids) {
             $section = $modinfo->get_section_info_by_id($sectionid);
             $sectionoptions = $format->get_format_options($section);
-            $sectionname = $format->get_section_name($section);
+            $sectionname = structure::plain_text($format->get_section_name($section));
             $plan[] = (object)[
                 'type' => self::TYPE_STEP,
                 'sectionid' => (int)$sectionid,
@@ -189,7 +239,7 @@ class badge_manager {
                 if (!$cmids) {
                     continue;
                 }
-                $partname = $part['cm']->get_formatted_name();
+                $partname = structure::plain_text($part['cm']->get_formatted_name());
                 $plan[] = (object)[
                     'type' => self::TYPE_PART,
                     'sectionid' => (int)$part['section']->id,
@@ -285,7 +335,7 @@ class badge_manager {
             'imagecaption' => $entry->name,
             'issuername' => !empty($CFG->badges_defaultissuername)
                 ? $CFG->badges_defaultissuername
-                : format_string($SITE->fullname),
+                : structure::plain_text(format_string($SITE->fullname)),
             'issuerurl' => $CFG->wwwroot,
             'issuercontact' => $CFG->badges_defaultissuercontact ?? '',
             'expiry' => 0,
@@ -378,6 +428,8 @@ class badge_manager {
     /**
      * Active badges of the course with their status for a user.
      *
+     * The number of awards is left empty: only the users who follow the progress of the learners may know it.
+     *
      * @param int $userid the user id
      * @return array[] the badges, in the order course badges then step badges
      */
@@ -413,13 +465,13 @@ class badge_manager {
                 'id' => (int)$record->id,
                 'type' => $mapping->badgetype,
                 'sectionid' => (int)$mapping->sectionid,
-                'name' => format_string($record->name, true, ['context' => $context]),
-                'description' => format_string($record->description, true, ['context' => $context]),
+                'name' => structure::plain_text(format_string($record->name, true, ['context' => $context])),
+                'description' => structure::plain_text(format_string($record->description, true, ['context' => $context])),
                 'imageurl' => url::make_pluginfile_url($context->id, 'badges', 'badgeimage', $record->id, '/', 'f3', false)
                     ->out(false),
                 'issued' => (bool)$issued,
                 'dateissued' => $issued ? userdate($issued->dateissued, get_string('strftimedate', 'langconfig')) : null,
-                'issuedcount' => $DB->count_records('badge_issued', ['badgeid' => $record->id]),
+                'issuedcount' => null,
                 'url' => $url->out(false),
             ];
         }

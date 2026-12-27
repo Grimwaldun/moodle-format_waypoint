@@ -32,7 +32,8 @@
     * component - the React component specifier
     * props - the JSON encoded props
     * cssvariables - the CSS custom properties of the course
-    * data - the props, as an object
+    * data - the props, as an object. Its general key holds the general section, when it is not a step but has
+      something to show
     * hasbanner - whether a banner image is shown
     * focus - whether the focus mode is shown
     * focusstep - the step shown in focus mode
@@ -108,6 +109,23 @@
         {{/secondarynavfallback}}
         {{#data}}
         {{^focus}}
+        {{#general}}
+        <section class="waypoint-panel waypoint-general" aria-labelledby="waypoint-general-title" data-region="waypoint-general">
+            <h2 id="waypoint-general-title" class="h4">{{name}}</h2>
+            {{#summary}}<div class="waypoint-content">{{{summary}}}</div>{{/summary}}
+            {{#groups}}
+            <ul class="waypoint-activities">
+                {{#activities}}
+                <li class="waypoint-activity waypoint-activity-{{completion}}">
+                    {{#url}}<a href="{{url}}">{{name}}</a>{{/url}}
+                    {{#content}}<div class="waypoint-content">{{{content}}}</div>{{/content}}
+                    {{#availability}}<span class="waypoint-activity-availability">{{availability}}</span>{{/availability}}
+                </li>
+                {{/activities}}
+            </ul>
+            {{/groups}}
+        </section>
+        {{/general}}
         <section class="waypoint-steps" aria-labelledby="waypoint-steps-title">
             <h2 id="waypoint-steps-title" class="h4">{{str.pathway}}</h2>
             <ol class="waypoint-step-list">
@@ -126,7 +144,9 @@
                             <ul class="waypoint-activities">
                                 {{#activities}}
                                 <li class="waypoint-activity waypoint-activity-{{completion}}">
-                                    {{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}<span>{{name}}</span>{{/url}}
+                                    {{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}{{^content}}<span>{{name}}</span>{{/content}}{{/url}}
+                                    {{#content}}<div class="waypoint-content">{{{content}}}</div>{{/content}}
+                                    {{#availability}}<span class="waypoint-activity-availability">{{availability}}</span>{{/availability}}
                                 </li>
                                 {{/activities}}
                             </ul>
@@ -156,6 +176,7 @@
         {{#focusstep}}
         <section class="waypoint-focus" aria-labelledby="waypoint-focus-title">
             <h2 id="waypoint-focus-title" class="h4">{{name}}</h2>
+            {{#summary}}<div class="waypoint-content">{{{summary}}}</div>{{/summary}}
             {{#groups}}
             <div class="waypoint-group" data-region="waypoint-part-group">
                 {{#partname}}<h3 class="h5 waypoint-part-name">{{partname}}</h3>{{/partname}}
@@ -163,7 +184,9 @@
                 <ol class="waypoint-activities">
                     {{#activities}}
                     <li class="waypoint-activity waypoint-activity-{{completion}}">
-                        {{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}<span>{{name}}</span>{{/url}}
+                        {{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}{{^content}}<span>{{name}}</span>{{/content}}{{/url}}
+                        {{#content}}<div class="waypoint-content">{{{content}}}</div>{{/content}}
+                        {{#availability}}<span class="waypoint-activity-availability">{{availability}}</span>{{/availability}}
                     </li>
                     {{/activities}}
                 </ol>

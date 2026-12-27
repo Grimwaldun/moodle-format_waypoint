@@ -11,12 +11,28 @@
     "eject": "safe",
     "wrap": "safe"
   },
+  "components/CompletionButton": {
+    "eject": "risky",
+    "wrap": "safe"
+  },
   "components/CurrentStep": {
+    "eject": "safe",
+    "wrap": "safe"
+  },
+  "components/ErrorBoundary": {
     "eject": "safe",
     "wrap": "safe"
   },
   "components/FocusView": {
     "eject": "risky",
+    "wrap": "safe"
+  },
+  "components/FormattedContent": {
+    "eject": "risky",
+    "wrap": "safe"
+  },
+  "components/GeneralSection": {
+    "eject": "safe",
     "wrap": "safe"
   },
   "components/Hero": {

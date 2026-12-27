@@ -20,7 +20,7 @@ function TeacherInsights({ students, steps }) {
       "aria-labelledby": "waypoint-insights-title",
       "data-region": "waypoint-insights",
       children: [
-        /* @__PURE__ */ jsxDEV("h3", { id: "waypoint-insights-title", className: "waypoint-kicker", children: t("ui:teacherinsights") }, void 0, false, {
+        /* @__PURE__ */ jsxDEV("h2", { id: "waypoint-insights-title", className: "waypoint-kicker", children: t("ui:teacherinsights") }, void 0, false, {
           fileName: "public/course/format/waypoint/js/esm/src/components/TeacherInsights.tsx",
           lineNumber: 43,
           columnNumber: 13
@@ -32,13 +32,13 @@ function TeacherInsights({ students, steps }) {
             columnNumber: 17
           }, this),
           " ",
-          t("ui:studentsenrolled", students)
+          students === 1 ? t("ui:studentsenrolledone") : t("ui:studentsenrolled", students)
         ] }, void 0, true, {
           fileName: "public/course/format/waypoint/js/esm/src/components/TeacherInsights.tsx",
           lineNumber: 44,
           columnNumber: 13
         }, this),
-        dropoffs.map((step) => /* @__PURE__ */ jsxDEV("div", { className: "waypoint-alert", role: "status", "data-region": "waypoint-dropoff", children: [
+        dropoffs.map((step) => /* @__PURE__ */ jsxDEV("div", { className: "waypoint-alert", "data-region": "waypoint-dropoff", children: [
           /* @__PURE__ */ jsxDEV(Icon, { name: "alert" }, void 0, false, {
             fileName: "public/course/format/waypoint/js/esm/src/components/TeacherInsights.tsx",
             lineNumber: 49,

@@ -21,7 +21,7 @@ function Hero({ coursename, learner, progress, remaining, resume, stats, steps }
   const overview = !learner && stats !== null;
   return /* @__PURE__ */ jsxDEV("section", { className: "waypoint-hero", "aria-labelledby": "waypoint-hero-title", "data-region": "waypoint-hero", children: [
     /* @__PURE__ */ jsxDEV("div", { className: "waypoint-hero-main", children: [
-      /* @__PURE__ */ jsxDEV("p", { className: "waypoint-hero-kicker", children: t("ui:steps", steps.length) }, void 0, false, {
+      /* @__PURE__ */ jsxDEV("p", { className: "waypoint-hero-kicker", children: steps.length === 1 ? t("ui:stepsone") : t("ui:steps", steps.length) }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
         lineNumber: 56,
         columnNumber: 17
@@ -120,14 +120,14 @@ function Hero({ coursename, learner, progress, remaining, resume, stats, steps }
         },
         this
       ),
-      overview && /* @__PURE__ */ jsxDEV("p", { className: "waypoint-hero-remaining", children: t("ui:studentsenrolled", stats.students) }, void 0, false, {
+      overview && /* @__PURE__ */ jsxDEV("p", { className: "waypoint-hero-remaining", children: stats.students === 1 ? t("ui:studentsenrolledone") : t("ui:studentsenrolled", stats.students) }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-        lineNumber: 90,
-        columnNumber: 30
+        lineNumber: 91,
+        columnNumber: 21
       }, this),
       !overview && remaining && /* @__PURE__ */ jsxDEV("p", { className: "waypoint-hero-remaining", children: t("ui:remaining", remaining) }, void 0, false, {
         fileName: "public/course/format/waypoint/js/esm/src/components/Hero.tsx",
-        lineNumber: 91,
+        lineNumber: 95,
         columnNumber: 44
       }, this)
     ] }, void 0, true, {
