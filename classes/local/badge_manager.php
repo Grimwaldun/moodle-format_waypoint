@@ -157,19 +157,21 @@ class badge_manager {
             return;
         }
 
-        $planned = [];
+        $mappings = [];
+        foreach ($DB->get_records(self::TABLE, ['courseid' => $this->courseid]) as $mapping) {
+            $mappings[$mapping->badgetype . ':' . $mapping->sectionid] = $mapping;
+        }
         foreach ($this->get_plan($format) as $entry) {
-            $this->apply($entry);
-            $planned[$entry->type . ':' . $entry->sectionid] = true;
+            $key = $entry->type . ':' . $entry->sectionid;
+            $this->apply($entry, $mappings[$key] ?? null);
+            unset($mappings[$key]);
         }
 
         // Badges of steps that disappeared or no longer want a badge.
-        foreach ($DB->get_records(self::TABLE, ['courseid' => $this->courseid]) as $mapping) {
-            if (!isset($planned[$mapping->badgetype . ':' . $mapping->sectionid])) {
-                $badge = $this->load_badge($mapping);
-                if ($badge) {
-                    $this->deactivate($badge);
-                }
+        foreach ($mappings as $mapping) {
+            $badge = $this->load_badge($mapping);
+            if ($badge) {
+                $this->deactivate($badge);
             }
         }
     }
@@ -221,12 +223,11 @@ class badge_manager {
         $partbadges = $enabled && !empty($options['partbadges']);
         foreach ($stepcmids as $sectionid => $cmids) {
             $section = $modinfo->get_section_info_by_id($sectionid);
-            $sectionoptions = $format->get_format_options($section);
             $sectionname = structure::plain_text($format->get_section_name($section));
             $plan[] = (object)[
                 'type' => self::TYPE_STEP,
                 'sectionid' => (int)$sectionid,
-                'enabled' => $stepbadges && !empty($sectionoptions['stepbadge']),
+                'enabled' => $stepbadges && !empty($section->stepbadge),
                 'name' => get_string('badgedefaultname_step', 'format_waypoint', $sectionname),
                 'description' => get_string('badgedescription_step', 'format_waypoint', $sectionname),
                 'cmids' => $cmids,
@@ -257,15 +258,11 @@ class badge_manager {
      * Applies one entry of the plan.
      *
      * @param stdClass $entry the plan entry
+     * @param stdClass|null $mapping the mapping record of the badge, if it was already created
      */
-    protected function apply(stdClass $entry): void {
+    protected function apply(stdClass $entry, ?stdClass $mapping): void {
         global $DB;
 
-        $mapping = $DB->get_record(self::TABLE, [
-            'courseid' => $this->courseid,
-            'badgetype' => $entry->type,
-            'sectionid' => $entry->sectionid,
-        ]);
         $badge = $mapping ? $this->load_badge($mapping) : null;
 
         if (!$entry->enabled || empty($entry->cmids)) {
@@ -295,8 +292,7 @@ class badge_manager {
             }
         }
 
-        if (!$badge->is_locked()) {
-            $this->set_criteria($badge, $entry->cmids);
+        if (!$badge->is_locked() && $this->set_criteria($badge, $entry->cmids)) {
             $badge = new badge($badge->id);
         }
         $this->activate($badge);
@@ -355,8 +351,9 @@ class badge_manager {
      *
      * @param badge $badge the badge, which must not be locked
      * @param int[] $cmids the course module ids
+     * @return bool whether the criteria changed
      */
-    protected function set_criteria(badge $badge, array $cmids): void {
+    protected function set_criteria(badge $badge, array $cmids): bool {
         sort($cmids);
         $criteria = $badge->get_criteria();
 
@@ -370,7 +367,7 @@ class badge_manager {
             $current = array_map('intval', array_keys($activity->params));
             sort($current);
             if ($current === $cmids && (int)$activity->method === BADGE_CRITERIA_AGGREGATION_ALL) {
-                return;
+                return false;
             }
         } else {
             $activity = award_criteria::build(['criteriatype' => BADGE_CRITERIA_TYPE_ACTIVITY, 'badgeid' => $badge->id]);
@@ -381,6 +378,7 @@ class badge_manager {
             $params['module_' . $cmid] = $cmid;
         }
         $activity->save($params);
+        return true;
     }
 
     /**
@@ -440,7 +438,18 @@ class badge_manager {
             return [];
         }
         $context = context_course::instance($this->courseid);
-        $mappings = $DB->get_records(self::TABLE, ['courseid' => $this->courseid], 'sectionid ASC, id ASC');
+        $sql = "SELECT m.id, m.badgetype, m.sectionid, m.badgeid, b.name, b.description, bi.uniquehash, bi.dateissued
+                  FROM {" . self::TABLE . "} m
+                  JOIN {badge} b ON b.id = m.badgeid
+             LEFT JOIN {badge_issued} bi ON bi.badgeid = b.id AND bi.userid = :userid
+                 WHERE m.courseid = :courseid AND b.status IN (:active, :activelocked)
+              ORDER BY m.sectionid, m.id";
+        $mappings = $DB->get_records_sql($sql, [
+            'userid' => $userid,
+            'courseid' => $this->courseid,
+            'active' => BADGE_STATUS_ACTIVE,
+            'activelocked' => BADGE_STATUS_ACTIVE_LOCKED,
+        ]);
         $order = array_flip(array_merge(self::COURSE_TYPES, [self::TYPE_STEP, self::TYPE_PART]));
         uasort(
             $mappings,
@@ -449,28 +458,20 @@ class badge_manager {
 
         $result = [];
         foreach ($mappings as $mapping) {
-            $record = $DB->get_record('badge', ['id' => $mapping->badgeid], 'id, name, description, status');
-            if (!$record || !in_array((int)$record->status, [BADGE_STATUS_ACTIVE, BADGE_STATUS_ACTIVE_LOCKED], true)) {
-                continue;
-            }
-            $issued = $DB->get_record(
-                'badge_issued',
-                ['badgeid' => $record->id, 'userid' => $userid],
-                'id, uniquehash, dateissued',
-            );
+            $issued = $mapping->uniquehash !== null;
             $url = $issued
-                ? new url('/badges/badge.php', ['hash' => $issued->uniquehash])
-                : new url('/badges/overview.php', ['id' => $record->id]);
+                ? new url('/badges/badge.php', ['hash' => $mapping->uniquehash])
+                : new url('/badges/overview.php', ['id' => $mapping->badgeid]);
             $result[] = [
-                'id' => (int)$record->id,
+                'id' => (int)$mapping->badgeid,
                 'type' => $mapping->badgetype,
                 'sectionid' => (int)$mapping->sectionid,
-                'name' => structure::plain_text(format_string($record->name, true, ['context' => $context])),
-                'description' => structure::plain_text(format_string($record->description, true, ['context' => $context])),
-                'imageurl' => url::make_pluginfile_url($context->id, 'badges', 'badgeimage', $record->id, '/', 'f3', false)
+                'name' => structure::plain_text(format_string($mapping->name, true, ['context' => $context])),
+                'description' => structure::plain_text(format_string($mapping->description, true, ['context' => $context])),
+                'imageurl' => url::make_pluginfile_url($context->id, 'badges', 'badgeimage', $mapping->badgeid, '/', 'f3', false)
                     ->out(false),
-                'issued' => (bool)$issued,
-                'dateissued' => $issued ? userdate($issued->dateissued, get_string('strftimedate', 'langconfig')) : null,
+                'issued' => $issued,
+                'dateissued' => $issued ? userdate($mapping->dateissued, get_string('strftimedate', 'langconfig')) : null,
                 'issuedcount' => null,
                 'url' => $url->out(false),
             ];

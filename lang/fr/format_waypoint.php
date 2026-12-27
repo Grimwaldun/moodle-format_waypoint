@@ -60,6 +60,7 @@ $string['bannerposition'] = 'Cadrage de la bannière';
 $string['bannerpositionbottom'] = 'Bas';
 $string['bannerpositioncenter'] = 'Centre';
 $string['bannerpositiontop'] = 'Haut';
+$string['cachedef_stats'] = 'Progression des apprenants affichée aux enseignants';
 $string['currentsection'] = 'Étape en cours';
 $string['error:invalidcolour'] = 'Saisissez une couleur au format #RRGGBB, par exemple #4338CA.';
 $string['error:lowcontrast'] = 'Le texte blanc est difficile à lire sur cette couleur (contraste {$a->ratio}:1, il faut au moins {$a->minimum}:1). Choisissez une couleur plus foncée.';

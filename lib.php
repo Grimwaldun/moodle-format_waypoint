@@ -337,8 +337,9 @@ class format_waypoint extends core_courseformat\base {
     #[\Override]
     public function section_format_options($foreditform = false) {
         $options = [
-            'estimatedduration' => ['default' => 0, 'type' => PARAM_INT],
-            'stepbadge' => ['default' => 0, 'type' => PARAM_BOOL],
+            // Cached with the course structure, so that showing the path does not read the options of each section.
+            'estimatedduration' => ['default' => 0, 'type' => PARAM_INT, 'cache' => true],
+            'stepbadge' => ['default' => 0, 'type' => PARAM_BOOL, 'cache' => true],
         ];
         if (!$foreditform) {
             return $options;
@@ -570,8 +571,12 @@ class format_waypoint extends core_courseformat\base {
         if ($this->courseid && array_key_exists('stepbadge', $data) && !badge_manager::can_configure($this->courseid)) {
             unset($data['stepbadge']);
         }
+        $id = $data['id'] ?? null;
+        $before = $id && $this->courseid ? $this->get_format_options((object)['id' => $id])['stepbadge'] : 0;
         $changed = parent::update_section_format_options($data);
-        if ($this->courseid) {
+        // Only choosing or removing the badge of the step is applied at once. The other changes, such as a new name,
+        // are handled by the task queued when the section is updated.
+        if ($this->courseid && array_key_exists('stepbadge', $data) && (bool)$data['stepbadge'] !== (bool)$before) {
             (new badge_manager($this->courseid))->sync($this);
         }
         return $changed;

@@ -61,6 +61,9 @@ class branding {
     /** @var string Banner image aligned on its bottom edge. */
     public const POSITION_BOTTOM = 'bottom';
 
+    /** @var array|null The exported data, cached. */
+    protected ?array $data = null;
+
     /**
      * Constructor.
      *
@@ -361,11 +364,14 @@ class branding {
      * @return array
      */
     public function export(): array {
+        if ($this->data !== null) {
+            return $this->data;
+        }
         $accent = $this->get_accent();
         $banner = $this->get_banner_colour();
         $panel = self::panel_colour($banner);
         $bannerurl = $this->get_banner_url();
-        return [
+        $this->data = [
             'accent' => $accent,
             'accentsoft' => self::readable_background($accent, 0.9),
             'accentring' => self::tint($accent, 0.8),
@@ -378,6 +384,7 @@ class branding {
             'bannerheight' => $this->get_banner_height(),
             'bannerposition' => $this->get_banner_position(),
         ];
+        return $this->data;
     }
 
     /**

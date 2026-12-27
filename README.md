@@ -33,7 +33,7 @@ The technical name is `format_waypoint`. In English, the format is displayed as
   Moodle 5.3's linear navigation takes over inside the activities.
 - **Teacher insights**: completion rate of each step and an alert on drop-off points
   (`report/progress:view` capability). With separate groups, teachers who cannot access all groups
-  only see the learners of their own groups.
+  only see the learners of their own groups. These figures are refreshed every 5 minutes.
 - **Built-in badges**: "First steps", "Halfway", "Path completed" and one badge per step
   (optional). These are **real Moodle course badges**: Moodle awards them itself when activities
   are completed, they appear in the user profile and can be exported as Open Badges.

@@ -96,6 +96,7 @@ final class pathway_test extends \advanced_testcase {
      */
     public function test_learner_props(): void {
         [$course, $cms, $sections] = $this->create_course();
+        (new badge_manager($course->id))->sync();
         $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
         $this->complete($course, $cms[1][0], $student->id);
         $this->complete($course, $cms[1][1], $student->id);
@@ -347,6 +348,7 @@ final class pathway_test extends \advanced_testcase {
      */
     public function test_learners_do_not_get_the_badge_counts(): void {
         [$course] = $this->create_course();
+        (new badge_manager($course->id))->sync();
         $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
         $this->setUser($student);
         $this->assertSame([null, null, null], array_column($this->props($course, $student)['badges'], 'issuedcount'));
@@ -477,5 +479,58 @@ final class pathway_test extends \advanced_testcase {
         $html = $PAGE->get_renderer('format_waypoint')->render(new pathway(course_get_format($course->id), (int)$student->id));
         $this->assertStringContainsString('data-region="waypoint-general"', $html);
         $this->assertMatchesRegularExpression('/<div class="waypoint-content">.*Welcome!/', $html);
+    }
+
+    /**
+     * The number of database reads does not depend on the number of steps.
+     */
+    public function test_reads_do_not_grow_with_the_course(): void {
+        global $DB;
+        $generator = $this->getDataGenerator();
+        $reads = [];
+        // The first course only fills the static caches of Moodle.
+        foreach ([2, 2, 12] as $steps) {
+            $this->setAdminUser();
+            $course = $generator->create_course(['format' => 'waypoint', 'numsections' => $steps, 'enablecompletion' => 1,
+                'stepbadges' => 1]);
+            for ($i = 1; $i <= $steps; $i++) {
+                $generator->create_module('page', ['course' => $course->id, 'section' => $i,
+                    'completion' => COMPLETION_TRACKING_MANUAL]);
+                $section = get_fast_modinfo($course)->get_section_info($i);
+                course_update_section($course, $section, ['stepbadge' => 1, 'estimatedduration' => 5]);
+            }
+            foreach (['student', 'editingteacher'] as $role) {
+                $user = $generator->create_and_enrol($course, $role);
+                $this->setUser($user);
+                \core_courseformat\base::reset_course_cache($course->id);
+                // Start like a new request to course/view.php.
+                \context_course::instance($course->id)->reload_if_dirty();
+                \context_helper::reset_caches();
+                \context_helper::preload_course($course->id);
+                get_fast_modinfo($course);
+                $before = $DB->perf_get_reads();
+                $this->props($course, $user);
+                $reads[$role][] = $DB->perf_get_reads() - $before;
+            }
+        }
+        $this->assertSame($reads['student'][1], $reads['student'][2]);
+        $this->assertSame($reads['editingteacher'][1], $reads['editingteacher'][2]);
+    }
+
+    /**
+     * The statistics are kept for a while, and computed again when the course changes.
+     */
+    public function test_stats_are_cached(): void {
+        [$course, $cms] = $this->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->setUser($teacher);
+        $this->assertSame(0, $this->props($course, $teacher)['steps'][1]['completionrate']);
+
+        $this->complete($course, $cms[2][0], $student->id);
+        $this->assertSame(0, $this->props($course, $teacher)['steps'][1]['completionrate']);
+
+        rebuild_course_cache($course->id);
+        $this->assertSame(100, $this->props($course, $teacher)['steps'][1]['completionrate']);
     }
 }

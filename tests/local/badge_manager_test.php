@@ -454,4 +454,20 @@ final class badge_manager_test extends \advanced_testcase {
         $badge = new badge($this->get_mapping($course->id, 'step', (int)$section->id)->badgeid);
         $this->assertSame('Step completed: Research & development', $badge->name);
     }
+
+    /**
+     * Renaming a step leaves the badges to the background task.
+     */
+    public function test_renaming_a_step_updates_its_badge_in_background(): void {
+        [$course] = $this->create_course(['stepbadges' => 1]);
+        $section = get_fast_modinfo($course)->get_section_info(1);
+        course_update_section($course, $section, ['name' => 'Before', 'stepbadge' => 1]);
+        $badgeid = $this->get_mapping($course->id, 'step', (int)$section->id)->badgeid;
+        $this->assertSame('Step completed: Before', (new badge($badgeid))->name);
+
+        course_update_section($course, get_fast_modinfo($course)->get_section_info(1), ['name' => 'After']);
+        $this->assertSame('Step completed: Before', (new badge($badgeid))->name);
+        $this->runAdhocTasks(sync_badges::class);
+        $this->assertSame('Step completed: After', (new badge($badgeid))->name);
+    }
 }

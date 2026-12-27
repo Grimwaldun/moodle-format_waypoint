@@ -60,6 +60,7 @@ $string['bannerposition'] = 'Banner framing';
 $string['bannerpositionbottom'] = 'Bottom';
 $string['bannerpositioncenter'] = 'Centre';
 $string['bannerpositiontop'] = 'Top';
+$string['cachedef_stats'] = 'Progress of the learners shown to the teachers';
 $string['currentsection'] = 'Current step';
 $string['error:invalidcolour'] = 'Enter a colour in the #RRGGBB form, for example #4338CA.';
 $string['error:lowcontrast'] = 'White text on this colour is hard to read (contrast {$a->ratio}:1, at least {$a->minimum}:1 is required). Choose a darker colour.';

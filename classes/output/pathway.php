@@ -72,6 +72,9 @@ class pathway implements named_templatable, renderable {
     /** @var bool Whether the completion of the user is tracked. */
     protected bool $learner = false;
 
+    /** @var branding The colours and the banner of the course. */
+    protected readonly branding $branding;
+
     /** @var array|null The computed props, cached. */
     protected ?array $props = null;
 
@@ -94,6 +97,7 @@ class pathway implements named_templatable, renderable {
         /** @var array|null the secondary navigation shown below the hero */
         protected readonly ?array $secondarynav = null,
     ) {
+        $this->branding = new branding($format);
     }
 
     #[\Override]
@@ -104,7 +108,7 @@ class pathway implements named_templatable, renderable {
     #[\Override]
     public function export_for_template(renderer_base $output): array {
         $props = $this->get_props();
-        $branding = new branding($this->format);
+        $branding = $this->branding;
         $secondarynav = null;
         if ($props['focus'] === null && !empty($this->secondarynav['reactprops'])) {
             $props['secondarynav'] = json_decode($this->secondarynav['reactprops'], true);
@@ -368,7 +372,7 @@ class pathway implements named_templatable, renderable {
             'badgesurl' => $badges
                 ? (new url('/badges/view.php', ['type' => BADGE_TYPE_COURSE, 'id' => $course->id]))->out(false)
                 : null,
-            'branding' => (new branding($this->format))->export(),
+            'branding' => $this->branding->export(),
             'stats' => $stats === null ? null : ['students' => $stats['students'], 'average' => $stats['average']],
             'focus' => $focus,
             'strings' => $this->get_strings(),
@@ -457,7 +461,6 @@ class pathway implements named_templatable, renderable {
      * @return array
      */
     protected function export_step(section_info $section, completion_info $completion): array {
-        $sectionoptions = $this->format->get_format_options($section);
         $locked = !$section->uservisible || !$section->available;
 
         // Subsections become the parts of the step.
@@ -556,7 +559,7 @@ class pathway implements named_templatable, renderable {
             $status = self::STATUS_AVAILABLE;
         }
 
-        $duration = (int)($sectionoptions['estimatedduration'] ?? 0);
+        $duration = (int)$section->estimatedduration;
         $availability = $this->availability_text($section);
 
         return [
@@ -613,7 +616,8 @@ class pathway implements named_templatable, renderable {
 
         $state = 'none';
         if ($tracked) {
-            $data = $completion->get_data($cm, false, $this->userid);
+            // Loads the completion of the whole course at once.
+            $data = $completion->get_data($cm, true, $this->userid);
             $state = match ((int)$data->completionstate) {
                 COMPLETION_COMPLETE, COMPLETION_COMPLETE_PASS => 'complete',
                 COMPLETION_COMPLETE_FAIL => 'failed',
@@ -646,6 +650,8 @@ class pathway implements named_templatable, renderable {
      * A step is completed by a learner when all its tracked activities are complete. A drop-off is a step
      * completed by less than half of the learners while the previous step was completed by most of them.
      *
+     * The result is kept for a few minutes, see db/caches.php.
+     *
      * With separate groups, only the learners of the groups of the user count, unless they can access all groups.
      *
      * @param array $steps the exported steps
@@ -675,73 +681,103 @@ class pathway implements named_templatable, renderable {
             $groupids,
             true,
         );
+        $modinfo = get_fast_modinfo($context->instanceid);
+        $key = $context->instanceid . '_' . $modinfo->get_course()->cacherev . '_'
+            . sha1(json_encode([$groupids, array_column($steps, 'id')]));
+        $cache = \cache::make('format_waypoint', 'stats');
+        $stats = $cache->get($key);
+        if ($stats !== false) {
+            return $stats;
+        }
+
         $students = (int)$DB->count_records_sql("SELECT COUNT(1) FROM ($enrolledsql) e", $enrolledparams);
+
+        // Tracked activities of each step and part. The activities of a part live in the section of the subsection.
+        $required = [];
+        $partids = [];
+        $sectionsofstep = [];
+        $allcmids = [];
+        foreach ($steps as $step) {
+            $sectionsofstep[$step['id']] = [];
+            $section = $modinfo->get_section_info_by_id($step['id']);
+            if (!$section) {
+                continue;
+            }
+            foreach (structure::get_step_parts($section) as $part) {
+                $partids[] = (int)$part['section']->id;
+            }
+            foreach (structure::get_trackable_cmids($section) as $cmid) {
+                $sectionid = (int)$modinfo->get_cm($cmid)->sectionid;
+                $required[$sectionid] = ($required[$sectionid] ?? 0) + 1;
+                $sectionsofstep[$step['id']][$sectionid] = $sectionid;
+                $allcmids[] = $cmid;
+            }
+        }
+
+        // Number of learners who completed each step and part, from one row per learner and section.
+        $stepcounts = array_fill_keys(array_keys($sectionsofstep), 0);
+        $partcounts = array_fill_keys($partids, 0);
+        $completions = 0;
+        $countlearner = function (array $done) use (&$stepcounts, &$partcounts, $required, $sectionsofstep): void {
+            $complete = array_filter($done, fn($count, $sectionid) => $count >= $required[$sectionid], ARRAY_FILTER_USE_BOTH);
+            foreach (array_intersect_key($partcounts, $complete) as $partid => $count) {
+                $partcounts[$partid] = $count + 1;
+            }
+            foreach ($sectionsofstep as $stepid => $sectionids) {
+                if ($sectionids && !array_diff_key($sectionids, $complete)) {
+                    $stepcounts[$stepid]++;
+                }
+            }
+        };
+        if ($allcmids && $students > 0) {
+            [$insql, $inparams] = $DB->get_in_or_equal($allcmids, SQL_PARAMS_NAMED, 'cm');
+            $sql = "SELECT cmc.userid, cm.section, COUNT(1) AS done
+                      FROM {course_modules_completion} cmc
+                      JOIN {course_modules} cm ON cm.id = cmc.coursemoduleid
+                      JOIN ($enrolledsql) e ON e.id = cmc.userid
+                     WHERE cmc.coursemoduleid $insql
+                       AND cmc.completionstate IN (:complete, :pass)
+                  GROUP BY cmc.userid, cm.section
+                  ORDER BY cmc.userid";
+            $rows = $DB->get_recordset_sql($sql, array_merge($enrolledparams, $inparams, [
+                'complete' => COMPLETION_COMPLETE,
+                'pass' => COMPLETION_COMPLETE_PASS,
+            ]));
+            $userid = null;
+            $done = [];
+            foreach ($rows as $row) {
+                if ($userid !== $row->userid) {
+                    $countlearner($done);
+                    $userid = $row->userid;
+                    $done = [];
+                }
+                $done[(int)$row->section] = (int)$row->done;
+                $completions += (int)$row->done;
+            }
+            $rows->close();
+            $countlearner($done);
+        }
 
         $rates = [];
         $partrates = [];
         $dropoffs = [];
         $previous = null;
-        $modinfo = get_fast_modinfo($context->instanceid);
-        $rateof = function (array $cmids) use ($DB, $enrolledsql, $enrolledparams, $students): ?int {
-            if (!$cmids || $students === 0) {
-                return null;
-            }
-            [$insql, $inparams] = $DB->get_in_or_equal($cmids, SQL_PARAMS_NAMED, 'cm');
-            $sql = "SELECT COUNT(1)
-                      FROM (
-                            SELECT cmc.userid
-                              FROM {course_modules_completion} cmc
-                              JOIN ($enrolledsql) e ON e.id = cmc.userid
-                             WHERE cmc.coursemoduleid $insql
-                               AND cmc.completionstate IN (:complete, :pass)
-                          GROUP BY cmc.userid
-                            HAVING COUNT(1) = :required
-                           ) done";
-            $params = array_merge($enrolledparams, $inparams, [
-                'complete' => COMPLETION_COMPLETE,
-                'pass' => COMPLETION_COMPLETE_PASS,
-                'required' => count($cmids),
-            ]);
-            return (int)round(100 * $DB->count_records_sql($sql, $params) / $students);
-        };
-        foreach ($steps as $step) {
-            $section = $modinfo->get_section_info_by_id($step['id']);
-            if ($section) {
-                foreach (structure::get_step_parts($section) as $part) {
-                    $partrates[(int)$part['section']->id] = $rateof(structure::get_part_trackable_cmids($part));
-                }
-            }
-            $rate = $rateof($section ? structure::get_trackable_cmids($section) : []);
-            $rates[$step['id']] = $rate;
+        foreach ($partcounts as $partid => $count) {
+            $partrates[$partid] = $students && isset($required[$partid]) ? (int)round(100 * $count / $students) : null;
+        }
+        foreach ($stepcounts as $stepid => $count) {
+            $rate = $students && $sectionsofstep[$stepid] ? (int)round(100 * $count / $students) : null;
+            $rates[$stepid] = $rate;
             if ($rate === null) {
                 continue;
             }
             if ($previous !== null && $previous >= 50 && $rate < 50 && ($previous - $rate) >= 30) {
-                $dropoffs[] = $step['id'];
+                $dropoffs[] = $stepid;
             }
             $previous = $rate;
         }
-
         // Average share of the tracked activities completed by the learners.
-        $average = 0;
-        $allcmids = [];
-        foreach ($steps as $step) {
-            $section = $modinfo->get_section_info_by_id($step['id']);
-            $allcmids = array_merge($allcmids, $section ? structure::get_trackable_cmids($section) : []);
-        }
-        if ($allcmids && $students > 0) {
-            [$insql, $inparams] = $DB->get_in_or_equal($allcmids, SQL_PARAMS_NAMED, 'cm');
-            $sql = "SELECT COUNT(1)
-                      FROM {course_modules_completion} cmc
-                      JOIN ($enrolledsql) e ON e.id = cmc.userid
-                     WHERE cmc.coursemoduleid $insql
-                       AND cmc.completionstate IN (:complete, :pass)";
-            $params = array_merge($enrolledparams, $inparams, [
-                'complete' => COMPLETION_COMPLETE,
-                'pass' => COMPLETION_COMPLETE_PASS,
-            ]);
-            $average = (int)floor(100 * $DB->count_records_sql($sql, $params) / ($students * count($allcmids)));
-        }
+        $average = $completions ? (int)floor(100 * $completions / ($students * count($allcmids))) : 0;
 
         $awards = $DB->get_records_sql_menu(
             "SELECT bi.badgeid, COUNT(1)
@@ -753,7 +789,7 @@ class pathway implements named_templatable, renderable {
             $enrolledparams + ['badgecourseid' => $context->instanceid],
         );
 
-        return [
+        $stats = [
             'students' => $students,
             'rates' => $rates,
             'partrates' => $partrates,
@@ -761,6 +797,8 @@ class pathway implements named_templatable, renderable {
             'average' => $average,
             'awards' => array_map('intval', $awards),
         ];
+        $cache->set($key, $stats);
+        return $stats;
     }
 
     /**
