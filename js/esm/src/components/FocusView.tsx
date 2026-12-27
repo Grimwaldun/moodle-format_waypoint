@@ -25,23 +25,36 @@
 
 import {useState} from 'react';
 import {useStrings} from '../common/strings';
-import type {Activity, Step} from '../common/types';
+import {showsParts} from '../common/parts';
+import type {Activity, Step, SubsectionDisplay} from '../common/types';
 import ActivityList from './ActivityList';
+import CompletionButton from './CompletionButton';
+import FormattedContent from './FormattedContent';
 import Icon from './Icon';
+import PartPath from './PartPath';
 
 interface FocusViewProps {
     step: Step;
+    /** Part to open first, when the page is the one of a subsection. */
+    partid?: number;
     nextStep: Step | null;
     backurl: string;
+    display?: SubsectionDisplay;
+    showStats?: boolean;
 }
 
 /**
  * Index of the activity shown first: the next activity to do, otherwise the first incomplete one.
  *
  * @param activities the activities of the step
+ * @param partid the part to look into first, if any
  * @returns the index
  */
-export function initialIndex(activities: Activity[]): number {
+export function initialIndex(activities: Activity[], partid = 0): number {
+    const inpart = activities.filter((activity) => activity.partid === partid);
+    if (partid && inpart.length > 0) {
+        return activities.indexOf(inpart[initialIndex(inpart)]);
+    }
     const next = activities.findIndex((activity) => activity.next);
     if (next >= 0) {
         return next;
@@ -53,62 +66,87 @@ export function initialIndex(activities: Activity[]): number {
 /**
  * Renders the focus mode of a step.
  */
-export default function FocusView({step, nextStep, backurl}: FocusViewProps) {
+export default function FocusView({
+    step, partid = 0, nextStep, backurl, display = 'merged', showStats = false,
+}: FocusViewProps) {
     const t = useStrings();
-    const [index, setIndex] = useState(() => initialIndex(step.activities));
+    const [index, setIndex] = useState(() => initialIndex(step.activities, partid));
     const activity = step.activities[index] ?? null;
     const isLast = index >= step.activities.length - 1;
+    const smallpath = display === 'steps' && showsParts(step, display);
+    // In the small path, picking a part opens its first activity.
+    const openPart = (id: number) => {
+        const first = step.activities.findIndex((item) => item.partid === id);
+        if (first >= 0) {
+            setIndex(first);
+        }
+    };
 
     return (
         <div className="waypoint-focus" data-region="waypoint-focus">
-            <header className="waypoint-focus-header">
+            <div className="waypoint-focus-header">
                 <a className="waypoint-secondary-button" href={backurl} data-action="waypoint-focus-back">
                     <Icon name="arrow-left" />
                     {t('ui:focusback')}
                 </a>
                 <div className="waypoint-focus-title">
-                    <span className="waypoint-kicker">{t('ui:stepof', step.number)}</span>
+                    {step.number > 0 && <span className="waypoint-kicker">{t('ui:stepof', step.number)}</span>}
                     <h2 className="waypoint-section-title">{step.name}</h2>
-                    <ol className="waypoint-segments" aria-label={t('ui:stepcompletion',
-                        {name: step.name, percentage: step.percentage})}>
-                        {step.activities.map((item, position) => (
-                            <li
-                                key={item.id}
-                                className={`waypoint-segment waypoint-segment-${item.completion}${position === index
-                                    ? ' waypoint-segment-selected' : ''}`}
-                            />
-                        ))}
-                    </ol>
+                    {smallpath ? (
+                        <PartPath parts={step.parts} selected={activity?.partid ?? 0} onSelect={openPart}
+                            showStats={showStats} />
+                    ) : (
+                        <ol className="waypoint-segments" aria-label={t('ui:stepcompletion',
+                            {name: step.name, percentage: step.percentage})}>
+                            {step.activities.map((item, position) => (
+                                <li
+                                    key={item.id}
+                                    className={`waypoint-segment waypoint-segment-${item.completion}${position === index
+                                        ? ' waypoint-segment-selected' : ''}`}
+                                />
+                            ))}
+                        </ol>
+                    )}
                 </div>
-            </header>
+            </div>
+            {step.summary && <div className="waypoint-focus-summary"><FormattedContent html={step.summary} /></div>}
             <div className="waypoint-focus-body">
                 <nav className="waypoint-focus-outline" aria-label={step.name}>
-                    <ActivityList activities={step.activities} onSelect={setIndex} selected={index} />
+                    <ActivityList activities={step.activities} parts={step.parts} display={display}
+                        showStats={showStats} onSelect={setIndex} selected={index} />
                 </nav>
-                <main className="waypoint-focus-main">
+                <div className="waypoint-focus-main">
                     {activity ? (
                         <article className="waypoint-focus-card" data-region="waypoint-focus-activity" aria-live="polite">
                             <span className="waypoint-chip">{activity.modfullname}</span>
-                            <h3 className="waypoint-focus-activity-name">{activity.name}</h3>
+                            {/* The name of a text is the beginning of the text. */}
+                            <h3 className={activity.url || !activity.content ? 'waypoint-focus-activity-name' : 'visually-hidden'}>
+                                {activity.name}
+                            </h3>
                             <p className="waypoint-focus-state">
                                 {activity.completion === 'complete' && t('ui:completed')}
                                 {activity.completion === 'incomplete' && t('ui:todo')}
                                 {activity.completion === 'failed' && t('ui:failed')}
-                                {!activity.available && ` ${t('ui:availabilitynote')}`}
+                                {!activity.available && ` ${activity.availability || t('ui:availabilitynote')}`}
                             </p>
-                            {activity.url && (
-                                <a className="waypoint-primary-button" href={activity.url} data-action="waypoint-open-activity">
-                                    {t('ui:openactivity')}
-                                    <Icon name="arrow-right" />
-                                </a>
-                            )}
+                            {activity.content && <FormattedContent key={activity.id} html={activity.content} />}
+                            <div className="waypoint-focus-actions">
+                                {activity.url && (
+                                    <a className="waypoint-primary-button" href={activity.url}
+                                        data-action="waypoint-open-activity">
+                                        {t('ui:openactivity')}
+                                        <Icon name="arrow-right" />
+                                    </a>
+                                )}
+                                <CompletionButton key={activity.id} activity={activity} />
+                            </div>
                         </article>
                     ) : (
                         <p className="waypoint-empty">{t('ui:noactivities')}</p>
                     )}
-                </main>
+                </div>
             </div>
-            <footer className="waypoint-focus-footer">
+            <div className="waypoint-focus-footer">
                 <button
                     type="button"
                     className="waypoint-secondary-button"
@@ -136,7 +174,7 @@ export default function FocusView({step, nextStep, backurl}: FocusViewProps) {
                         <Icon name="arrow-right" />
                     </button>
                 )}
-            </footer>
+            </div>
         </div>
     );
 }

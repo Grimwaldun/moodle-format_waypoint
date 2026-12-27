@@ -41,7 +41,7 @@ interface BadgesPanelProps {
  */
 function badgeState(badge: Badge, showCounts: boolean, t: ReturnType<typeof useStrings>): string {
     if (showCounts) {
-        return t('ui:badgeawarded', badge.issuedcount);
+        return badge.issuedcount === 1 ? t('ui:badgeawardedone') : t('ui:badgeawarded', badge.issuedcount ?? 0);
     }
     if (badge.issued && badge.dateissued) {
         return t('ui:badgeearnedon', badge.dateissued);
@@ -61,7 +61,7 @@ export default function BadgesPanel({badges, badgesurl, showCounts = false}: Bad
     return (
         <section className="waypoint-panel waypoint-badges" aria-labelledby="waypoint-badges-title"
             data-region="waypoint-badges">
-            <h3 id="waypoint-badges-title" className="waypoint-kicker">{t('ui:badges')}</h3>
+            <h2 id="waypoint-badges-title" className="waypoint-kicker">{t('ui:badges')}</h2>
             <ul className="waypoint-badge-list">
                 {badges.map((badge) => (
                     <li

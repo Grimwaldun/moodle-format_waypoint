@@ -11,7 +11,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
 import { useStrings } from "../common/strings";
 function badgeState(badge, showCounts, t) {
   if (showCounts) {
-    return t("ui:badgeawarded", badge.issuedcount);
+    return badge.issuedcount === 1 ? t("ui:badgeawardedone") : t("ui:badgeawarded", badge.issuedcount ?? 0);
   }
   if (badge.issued && badge.dateissued) {
     return t("ui:badgeearnedon", badge.dateissued);
@@ -31,7 +31,7 @@ function BadgesPanel({ badges, badgesurl, showCounts = false }) {
       "aria-labelledby": "waypoint-badges-title",
       "data-region": "waypoint-badges",
       children: [
-        /* @__PURE__ */ jsxDEV("h3", { id: "waypoint-badges-title", className: "waypoint-kicker", children: t("ui:badges") }, void 0, false, {
+        /* @__PURE__ */ jsxDEV("h2", { id: "waypoint-badges-title", className: "waypoint-kicker", children: t("ui:badges") }, void 0, false, {
           fileName: "public/course/format/waypoint/js/esm/src/components/BadgesPanel.tsx",
           lineNumber: 64,
           columnNumber: 13

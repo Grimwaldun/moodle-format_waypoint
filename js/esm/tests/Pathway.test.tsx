@@ -79,7 +79,7 @@ describe('Pathway', () => {
         expect(Array.from(steps).map((step) => step.getAttribute('data-status'))).toEqual(['done', 'current', 'locked']);
 
         const current = container.querySelector('[data-region="waypoint-current"]') as HTMLElement;
-        expect(within(current).getByRole('heading', {level: 3})).toHaveTextContent('Step 2');
+        expect(within(current).getByRole('heading', {level: 2})).toHaveTextContent('Step 2');
         expect(within(current).getByRole('link', {name: /Open in focus mode/})).toHaveAttribute('href', '/course/section.php?id=2');
     });
 
@@ -111,7 +111,8 @@ describe('Pathway', () => {
         props.steps[1] = {...props.steps[1], completionrate: 38, dropoff: true};
         render(<Pathway {...props} />);
         expect(screen.getByText('28 learners enrolled')).toBeInTheDocument();
-        expect(screen.getByRole('status')).toHaveTextContent('Many learners stop at the step "Step 2".');
+        expect(document.querySelector('[data-region="waypoint-dropoff"]'))
+            .toHaveTextContent('Many learners stop at the step "Step 2".');
     });
 
     it('gives teachers the average of the learners instead of their own progress', () => {
@@ -132,7 +133,7 @@ describe('Pathway', () => {
     });
 
     it('renders the focus mode of a step', () => {
-        const props = makeProps({focus: {sectionid: 2, backurl: '/course/view.php?id=2'}});
+        const props = makeProps({focus: {sectionid: 2, partid: 0, backurl: '/course/view.php?id=2'}});
         const {container} = render(<Pathway {...props} />);
         expect(container.querySelector('[data-region="waypoint-focus"]')).not.toBeNull();
         expect(container.querySelector('[data-region="waypoint-map"]')).toBeNull();
@@ -140,7 +141,7 @@ describe('Pathway', () => {
     });
 
     it('copes with an unknown focus step and an empty course', () => {
-        render(<Pathway {...makeProps({focus: {sectionid: 99, backurl: '/'}})} />);
+        render(<Pathway {...makeProps({focus: {sectionid: 99, partid: 0, backurl: '/'}})} />);
         expect(screen.getByText('No activities yet.')).toBeInTheDocument();
 
         render(<Pathway {...makeProps({steps: [], resume: null})} />);

@@ -31,17 +31,33 @@ import type {PathwayProps} from './common/types';
 import Banner from './components/Banner';
 import BadgesPanel from './components/BadgesPanel';
 import CurrentStep from './components/CurrentStep';
+import ErrorBoundary from './components/ErrorBoundary';
 import FocusView from './components/FocusView';
+import GeneralSection, {hasText} from './components/GeneralSection';
 import Hero from './components/Hero';
 import StepMap from './components/StepMap';
 import TeacherInsights from './components/TeacherInsights';
 
 /**
- * Renders the learning path, or the focus mode of one step.
+ * Renders the learning path, or plain links to its steps if the interface fails.
  */
 export default function Pathway(props: PathwayProps) {
+    const fallback = (
+        <ol className="waypoint-error-steps">
+            {props.steps.map((step) => (
+                <li key={step.id}>{step.status === 'locked' ? step.name : <a href={step.url}>{step.name}</a>}</li>
+            ))}
+        </ol>
+    );
+    return <ErrorBoundary fallback={fallback}><PathwayContent {...props} /></ErrorBoundary>;
+}
+
+/**
+ * Renders the learning path, or the focus mode of one step.
+ */
+function PathwayContent(props: PathwayProps) {
     const t = useMemo(() => translator(props.strings), [props.strings]);
-    const {branding, steps, focus} = props;
+    const {branding, steps, focus, general} = props;
 
     const style = {
         '--waypoint-accent': branding.accent,
@@ -49,6 +65,9 @@ export default function Pathway(props: PathwayProps) {
         '--waypoint-accent-ring': branding.accentring,
         '--waypoint-accent-light': branding.accentlight,
         '--waypoint-banner': branding.bannercolor,
+        '--waypoint-banner-panel': branding.bannerpanel,
+        '--waypoint-banner-light': branding.bannerlight,
+        '--waypoint-banner-muted': branding.bannermuted,
     } as CSSProperties;
 
     if (focus) {
@@ -58,7 +77,10 @@ export default function Pathway(props: PathwayProps) {
             <StringsContext.Provider value={t}>
                 <div className="waypoint-root" style={style}>
                     {step
-                        ? <FocusView step={step} nextStep={steps[position + 1] ?? null} backurl={focus.backurl} />
+                        ? (
+                            <FocusView step={step} partid={focus.partid} nextStep={steps[position + 1] ?? null}
+                                backurl={focus.backurl} display={props.subsections} showStats={props.stats !== null} />
+                        )
                         : <p className="waypoint-empty">{t('ui:noactivities')}</p>}
                 </div>
             </StringsContext.Provider>
@@ -89,13 +111,18 @@ export default function Pathway(props: PathwayProps) {
                         </div>
                     </div>
                 )}
-                <StepMap steps={steps} layout={props.layout} showStats={props.stats !== null} />
+                {general && hasText(general) && <GeneralSection section={general} />}
+                <StepMap steps={steps} layout={props.layout} showStats={props.stats !== null} display={props.subsections} />
                 <div className="waypoint-columns">
                     <div className="waypoint-column-main">
-                        {current && <CurrentStep step={current} focusmode={props.focusmode} />}
+                        {current && (
+                            <CurrentStep step={current} focusmode={props.focusmode} display={props.subsections}
+                                showStats={props.stats !== null} />
+                        )}
                     </div>
                     <div className="waypoint-column-side">
                         {props.stats && <TeacherInsights students={props.stats.students} steps={steps} />}
+                        {general && !hasText(general) && <GeneralSection section={general} />}
                         <BadgesPanel
                             badges={props.badges}
                             badgesurl={props.badgesurl}

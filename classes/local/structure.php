@@ -33,6 +33,19 @@ use section_info;
  */
 class structure {
     /**
+     * Turns a formatted name into plain text.
+     *
+     * The names formatted by Moodle are HTML, whereas React and Mustache escape what they display.
+     *
+     * @param string $html the formatted name
+     * @return string the text, on a single line
+     */
+    public static function plain_text(string $html): string {
+        $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return trim(preg_replace('/\s+/u', ' ', $text));
+    }
+
+    /**
      * Sections used as steps, in course order.
      *
      * @param course_modinfo $modinfo the course information
@@ -98,6 +111,49 @@ class structure {
     public static function get_trackable_cmids(section_info $section): array {
         $ids = [];
         foreach (self::get_step_cms($section) as $cm) {
+            if (self::is_trackable($cm)) {
+                $ids[] = (int)$cm->id;
+            }
+        }
+        return $ids;
+    }
+
+    /**
+     * Subsections of a step, in display order.
+     *
+     * Moodle allows a single level of subsections, so a part never holds another part.
+     *
+     * @param section_info $section the step
+     * @return array[] each part as ['section' => section_info, 'cm' => cm_info, 'cms' => cm_info[]]
+     */
+    public static function get_step_parts(section_info $section): array {
+        $parts = [];
+        foreach ($section->get_sequence_cm_infos() as $cm) {
+            if ($cm->deletioninprogress) {
+                continue;
+            }
+            $delegated = $cm->get_delegated_section_info();
+            if (!$delegated) {
+                continue;
+            }
+            $cms = array_values(array_filter(
+                $delegated->get_sequence_cm_infos(),
+                fn(cm_info $subcm) => !$subcm->deletioninprogress && !$subcm->get_delegated_section_info(),
+            ));
+            $parts[] = ['section' => $delegated, 'cm' => $cm, 'cms' => $cms];
+        }
+        return $parts;
+    }
+
+    /**
+     * Ids of the trackable modules of a part.
+     *
+     * @param array $part a part, as returned by get_step_parts()
+     * @return int[]
+     */
+    public static function get_part_trackable_cmids(array $part): array {
+        $ids = [];
+        foreach ($part['cms'] as $cm) {
             if (self::is_trackable($cm)) {
                 $ids[] = (int)$cm->id;
             }

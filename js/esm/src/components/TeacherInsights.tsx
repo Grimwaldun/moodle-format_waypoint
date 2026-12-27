@@ -40,12 +40,12 @@ export default function TeacherInsights({students, steps}: TeacherInsightsProps)
     return (
         <section className="waypoint-panel waypoint-insights" aria-labelledby="waypoint-insights-title"
             data-region="waypoint-insights">
-            <h3 id="waypoint-insights-title" className="waypoint-kicker">{t('ui:teacherinsights')}</h3>
+            <h2 id="waypoint-insights-title" className="waypoint-kicker">{t('ui:teacherinsights')}</h2>
             <p className="waypoint-insights-students">
-                <Icon name="users" /> {t('ui:studentsenrolled', students)}
+                <Icon name="users" /> {students === 1 ? t('ui:studentsenrolledone') : t('ui:studentsenrolled', students)}
             </p>
             {dropoffs.map((step) => (
-                <div key={step.id} className="waypoint-alert" role="status" data-region="waypoint-dropoff">
+                <div key={step.id} className="waypoint-alert" data-region="waypoint-dropoff">
                     <Icon name="alert" />
                     <div>
                         <strong>{t('ui:dropoff')}</strong>

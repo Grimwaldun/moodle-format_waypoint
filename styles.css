@@ -12,6 +12,9 @@
     --waypoint-accent-ring: #d9d7f4;
     --waypoint-accent-light: #a9a4e6;
     --waypoint-banner: #16181d;
+    --waypoint-banner-panel: #292b2f;
+    --waypoint-banner-light: #a9a4e6;
+    --waypoint-banner-muted: #c9ccd4;
     --waypoint-ink: #16181d;
     --waypoint-muted: #5b6170;
     --waypoint-border: #e4e6eb;
@@ -69,11 +72,33 @@
     justify-content: center;
     gap: 1rem;
     min-height: 24rem;
+    overflow: hidden;
     color: var(--waypoint-muted);
+    animation: waypoint-dismiss .1s linear 8s forwards;
 }
 
+/* If the component is still not mounted after a while (network or script error), the server-side rendering replaces the loader. */
 .jsenabled .format-waypoint-fallback {
-    display: none;
+    visibility: hidden;
+    max-height: 0;
+    overflow: hidden;
+    animation: waypoint-reveal .1s linear 8s forwards;
+}
+
+@keyframes waypoint-reveal {
+    to {
+        visibility: visible;
+        max-height: none;
+        overflow: visible;
+    }
+}
+
+@keyframes waypoint-dismiss {
+    to {
+        visibility: hidden;
+        min-height: 0;
+        max-height: 0;
+    }
 }
 
 .waypoint-loader-spinner {
@@ -147,7 +172,7 @@
     font-weight: 600;
     letter-spacing: .08em;
     text-transform: uppercase;
-    color: var(--waypoint-accent-light);
+    color: var(--waypoint-banner-light);
 }
 
 .waypoint-hero-title {
@@ -159,7 +184,7 @@
 
 .waypoint-resume {
     margin-top: .75rem;
-    background: rgba(255, 255, 255, .08);
+    background: var(--waypoint-banner-panel);
     border-radius: .875rem;
     padding: 1rem;
     display: flex;
@@ -189,7 +214,7 @@
 .waypoint-resume-label {
     font-size: .75rem;
     font-weight: 600;
-    color: var(--waypoint-accent-light);
+    color: var(--waypoint-banner-light);
 }
 
 .waypoint-resume-name {
@@ -199,7 +224,7 @@
 
 .waypoint-resume-meta {
     font-size: .8125rem;
-    color: #c9ccd4;
+    color: var(--waypoint-banner-muted);
 }
 
 .waypoint-resume-button,
@@ -265,7 +290,7 @@
 .waypoint-hero-remaining {
     margin: 0;
     font-size: .8125rem;
-    color: #c9ccd4;
+    color: var(--waypoint-banner-muted);
 }
 
 .waypoint-ring {
@@ -297,7 +322,7 @@
 
 .waypoint-ring-caption {
     font-size: .75rem;
-    color: #c9ccd4;
+    color: var(--waypoint-banner-muted);
 }
 
 /* Section headers. */
@@ -604,7 +629,7 @@ button.waypoint-activity-link:focus {
     width: 1.5rem;
     height: 1.5rem;
     border-radius: .375rem;
-    border: 2px solid #c9ccd4;
+    border: 2px solid #868c9b;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -627,6 +652,54 @@ button.waypoint-activity-link:focus {
 
 .waypoint-activity-next .waypoint-activity-state {
     border-color: var(--waypoint-accent);
+}
+
+.waypoint-activity > .waypoint-content,
+.waypoint-activity > .waypoint-completion,
+.waypoint-activity-availability {
+    margin: 0;
+    padding: 0 .75rem .75rem;
+}
+
+.waypoint-activity-text > .waypoint-content {
+    padding-top: .75rem;
+}
+
+.waypoint-activity-availability {
+    display: block;
+    font-size: .8125rem;
+    color: var(--waypoint-muted);
+}
+
+.waypoint-content {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.waypoint-content > :last-child,
+.waypoint-content .no-overflow > :last-child {
+    margin-bottom: 0;
+}
+
+.waypoint-current > .waypoint-content,
+.waypoint-general > .waypoint-content {
+    margin-bottom: 1rem;
+}
+
+.waypoint-general > .waypoint-kicker {
+    margin-bottom: .75rem;
+}
+
+.waypoint-completion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+}
+
+.waypoint-completion-error {
+    font-size: .8125rem;
+    color: var(--waypoint-warning);
 }
 
 .waypoint-activity-icon {
@@ -766,21 +839,37 @@ button.waypoint-activity-link:focus {
     background: var(--waypoint-accent);
 }
 
+.waypoint-focus-summary {
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--waypoint-border);
+}
+
+.waypoint-focus-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
 .waypoint-focus-body {
     display: flex;
     flex-wrap: wrap;
 }
 
 .waypoint-focus-outline {
-    flex: 1 1 15rem;
-    max-width: 20rem;
+    flex: 1 1 17rem;
+    max-width: 24rem;
     padding: 1.5rem 1rem;
     background: #fafafb;
     border-right: 1px solid var(--waypoint-border);
 }
 
-.waypoint-focus-outline .waypoint-activity-type {
+.waypoint-focus-outline .waypoint-activity-type,
+.waypoint-focus-outline .waypoint-part .waypoint-activity-icon {
     display: none;
+}
+
+.waypoint-focus-outline .waypoint-part-availability {
+    padding-left: .875rem;
 }
 
 .waypoint-focus-main {
@@ -859,6 +948,10 @@ button.waypoint-activity-link:focus {
     background: var(--waypoint-accent-light);
 }
 
+.format-waypoint-fallback .waypoint-general {
+    margin-bottom: 1.75rem;
+}
+
 .format-waypoint-fallback .waypoint-step-list,
 .format-waypoint-fallback .waypoint-activities {
     padding-left: 1.25rem;
@@ -878,6 +971,212 @@ button.waypoint-activity-link:focus {
     .waypoint-ring-value {
         transition: all .4s ease;
     }
+}
+
+/* Parts of a step (subsections). */
+.waypoint-step-segments {
+    display: flex;
+    gap: 3px;
+    height: 6px;
+    margin-top: auto;
+}
+
+.waypoint-segment-bar {
+    display: block;
+    flex-basis: 0;
+    min-width: 8px;
+    border-radius: 3px;
+    background: #eceef2;
+    overflow: hidden;
+}
+
+.waypoint-segment-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--waypoint-accent);
+}
+
+.waypoint-segment-bar.waypoint-segment-done > span {
+    background: var(--waypoint-done);
+}
+
+.waypoint-segment-bar.waypoint-segment-locked {
+    background: repeating-linear-gradient(135deg, #eceef2 0 4px, #f6f7f9 4px 8px);
+}
+
+.waypoint-groups {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.waypoint-part {
+    border: 1px solid var(--waypoint-border);
+    border-radius: .75rem;
+    background: var(--waypoint-surface);
+}
+
+.waypoint-part-current {
+    border-color: var(--waypoint-accent);
+}
+
+.waypoint-part-locked {
+    background: #fafafb;
+    color: var(--waypoint-muted);
+}
+
+.waypoint-part-header {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .5rem .875rem;
+    border: 0;
+    border-radius: .75rem;
+    background: transparent;
+    color: inherit;
+    font-weight: 600;
+    text-align: left;
+}
+
+button.waypoint-part-header:hover,
+button.waypoint-part-header:focus {
+    background: #f5f6f8;
+}
+
+.waypoint-part-name {
+    flex: 1;
+    min-width: 0;
+}
+
+.waypoint-part-progress,
+.waypoint-part-rate {
+    font-size: .8125rem;
+    font-weight: 500;
+    color: var(--waypoint-muted);
+}
+
+.waypoint-part-current .waypoint-part-progress {
+    color: var(--waypoint-accent);
+}
+
+.waypoint-part-check {
+    color: var(--waypoint-done);
+    display: inline-flex;
+}
+
+.waypoint-part-header {
+    flex-wrap: wrap;
+}
+
+.waypoint-part-rate {
+    order: 5;
+    flex-basis: 100%;
+    padding-left: 1.5rem;
+}
+
+.waypoint-part-availability {
+    margin: 0;
+    padding: 0 .875rem .75rem 2.375rem;
+    font-size: .8125rem;
+}
+
+.waypoint-part .waypoint-activity-list {
+    padding: 0 .375rem .375rem;
+}
+
+.waypoint-partpath {
+    list-style: none;
+    margin: 1rem 0;
+    padding: 0;
+    display: flex;
+}
+
+.waypoint-partpath-item {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .375rem;
+}
+
+.waypoint-node-small {
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: .75rem;
+}
+
+.waypoint-partpath-item.waypoint-step-done .waypoint-node {
+    background: var(--waypoint-done);
+    color: #fff;
+}
+
+.waypoint-partpath-item.waypoint-step-current .waypoint-node,
+.waypoint-partpath-selected .waypoint-node {
+    background: var(--waypoint-accent);
+    color: #fff;
+    box-shadow: 0 0 0 4px var(--waypoint-accent-ring);
+}
+
+.waypoint-partpath-item.waypoint-step-locked .waypoint-node {
+    background: var(--waypoint-border);
+    color: var(--waypoint-muted);
+}
+
+.waypoint-partpath-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .125rem;
+    padding: .375rem .25rem;
+    border: 0;
+    border-radius: .5rem;
+    background: transparent;
+    color: var(--waypoint-ink);
+    text-align: center;
+}
+
+button.waypoint-partpath-label:hover,
+button.waypoint-partpath-label:focus,
+.waypoint-partpath-selected .waypoint-partpath-label {
+    background: var(--waypoint-accent-soft);
+}
+
+.waypoint-partpath-name {
+    font-size: .8125rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.waypoint-partpath-meta {
+    font-size: .75rem;
+    color: var(--waypoint-muted);
+}
+
+.waypoint-partpath-lock {
+    font-size: .75rem;
+    line-height: 1.35;
+    color: var(--waypoint-muted);
+}
+
+.waypoint-focus-title .waypoint-partpath {
+    margin: .5rem 0 0;
+}
+
+.format-waypoint-fallback .waypoint-groups {
+    padding-left: 1.25rem;
+}
+
+.format-waypoint-fallback .waypoint-part-name {
+    font-weight: 600;
+}
+
+.format-waypoint-fallback .waypoint-part-lock {
+    display: block;
+    font-size: .8125rem;
+    color: var(--waypoint-muted);
 }
 
 /* Phones. */

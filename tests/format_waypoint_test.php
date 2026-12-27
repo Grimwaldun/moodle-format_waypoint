@@ -73,6 +73,7 @@ final class format_waypoint_test extends \advanced_testcase {
      */
     public function test_course_options(): void {
         $this->resetAfterTest();
+        $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course(['format' => 'waypoint']);
         $format = course_get_format($course);
 
@@ -130,6 +131,7 @@ final class format_waypoint_test extends \advanced_testcase {
      */
     public function test_section_options(): void {
         $this->resetAfterTest();
+        $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course(['format' => 'waypoint', 'numsections' => 1]);
         $format = course_get_format($course);
         $section = get_fast_modinfo($course)->get_section_info(1);
