@@ -22,7 +22,8 @@
  */
 
 import {useStrings} from '../common/strings';
-import type {Step, StepStatus} from '../common/types';
+import {segmentsOf, showsParts} from '../common/parts';
+import type {Step, StepStatus, SubsectionDisplay} from '../common/types';
 import Icon from './Icon';
 
 interface StepCardProps {
@@ -32,6 +33,8 @@ interface StepCardProps {
     /** Status of the next step, used to colour the connector on the right. */
     next: StepStatus | null;
     showStats: boolean;
+    /** How the subsections are displayed. */
+    display?: SubsectionDisplay;
 }
 
 const STATUS_STRINGS: Record<StepStatus, string> = {
@@ -59,11 +62,58 @@ export function connectorState(from: StepStatus | null, to: StepStatus | null): 
 }
 
 /**
+ * Progress bar of a step: one segment per part when the parts are shown, a single bar otherwise.
+ */
+function StepProgress({step, segments}: {step: Step; segments: ReturnType<typeof segmentsOf>}) {
+    const t = useStrings();
+    return (
+        <>
+            {segments.length > 0 && (
+                <span
+                    className="waypoint-step-segments"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={step.percentage}
+                    aria-label={t('ui:stepcompletion', {name: step.name, percentage: step.percentage})}
+                    data-region="waypoint-segments"
+                >
+                    {segments.map((segment) => (
+                        <span
+                            key={segment.key}
+                            className={`waypoint-segment-bar waypoint-segment-${segment.status}`}
+                            style={{flexGrow: segment.total}}
+                            title={segment.part?.name}
+                        >
+                            <span style={{width: `${Math.round((100 * segment.completed) / segment.total)}%`}} />
+                        </span>
+                    ))}
+                </span>
+            )}
+            {segments.length === 0 && step.total > 0 && (
+                <span
+                    className="waypoint-step-bar"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={step.percentage}
+                    aria-label={t('ui:stepcompletion', {name: step.name, percentage: step.percentage})}
+                >
+                    <span style={{width: `${step.percentage}%`}} />
+                </span>
+            )}
+        </>
+    );
+}
+
+/**
  * Renders a step card with its node on the path.
  */
-export default function StepCard({step, previous, next, showStats}: StepCardProps) {
+export default function StepCard({step, previous, next, showStats, display = 'merged'}: StepCardProps) {
     const t = useStrings();
     const status = t(STATUS_STRINGS[step.status]);
+    const parts = showsParts(step, display);
+    const segments = parts ? segmentsOf(step) : [];
     const name = step.status === 'locked'
         ? <span className="waypoint-step-name">{step.name}</span>
         : <a className="waypoint-step-name stretched-link" href={step.url}>{step.name}</a>;
@@ -89,21 +139,11 @@ export default function StepCard({step, previous, next, showStats}: StepCardProp
                 <span className="waypoint-step-kicker">{t('ui:stepof', step.number)}</span>
                 {name}
                 <span className="waypoint-step-meta">
+                    {parts && <>{step.parts.length === 1 ? t('ui:partcount') : t('ui:partscount', step.parts.length)} · </>}
                     {step.activitycount === 1 ? t('ui:activitycount') : t('ui:activitiescount', step.activitycount)}
                     {step.duration && <> · <Icon name="clock" size={14} /> {step.duration}</>}
                 </span>
-                {step.total > 0 && (
-                    <span
-                        className="waypoint-step-bar"
-                        role="progressbar"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={step.percentage}
-                        aria-label={t('ui:stepcompletion', {name: step.name, percentage: step.percentage})}
-                    >
-                        <span style={{width: `${step.percentage}%`}} />
-                    </span>
-                )}
+                <StepProgress step={step} segments={segments} />
                 <span className="waypoint-step-status">
                     {status}{step.status === 'current' && step.total > 0 ? ` · ${step.percentage} %` : ''}
                 </span>

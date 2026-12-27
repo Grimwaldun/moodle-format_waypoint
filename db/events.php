@@ -50,6 +50,10 @@ $observers = [
         'callback' => '\format_waypoint\observer::course_structure_changed',
     ],
     [
+        'eventname' => '\core\event\course_updated',
+        'callback' => '\format_waypoint\observer::course_updated',
+    ],
+    [
         'eventname' => '\core\event\course_deleted',
         'callback' => '\format_waypoint\observer::course_deleted',
     ],

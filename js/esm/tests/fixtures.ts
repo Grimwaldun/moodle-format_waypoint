@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import type {Activity, PathwayProps, Step} from '../src/common/types';
+import type {Activity, Part, PathwayProps, Step} from '../src/common/types';
 
 /**
  * Builds an activity.
@@ -39,9 +39,13 @@ export function makeActivity(id: number, overrides: Partial<Activity> = {}): Act
         iconurl: '/icon.svg',
         url: `/mod/page/view.php?id=${id}`,
         available: true,
+        availability: '',
+        content: '',
+        manual: false,
         tracked: true,
         completion: 'incomplete',
         next: false,
+        partid: 0,
         ...overrides,
     };
 }
@@ -59,6 +63,7 @@ export function makeStep(id: number, overrides: Partial<Step> = {}): Step {
         id,
         number: id,
         name: `Step ${id}`,
+        summary: '',
         url: `/course/view.php?id=2#section-${id}`,
         focusurl: `/course/section.php?id=${id}`,
         status: 'available',
@@ -70,9 +75,34 @@ export function makeStep(id: number, overrides: Partial<Step> = {}): Step {
         duration: null,
         activities,
         activitycount: activities.length,
+        parts: [],
         badge: null,
         completionrate: null,
         dropoff: false,
+        ...overrides,
+    };
+}
+
+/**
+ * Builds a part.
+ *
+ * @param id the section id of the subsection
+ * @param overrides the values to change
+ * @returns the part
+ */
+export function makePart(id: number, overrides: Partial<Part> = {}): Part {
+    return {
+        id,
+        cmid: id + 1000,
+        name: `Part ${id}`,
+        status: 'available',
+        availability: '',
+        completed: 0,
+        total: 2,
+        percentage: 0,
+        activitycount: 2,
+        badge: null,
+        completionrate: null,
         ...overrides,
     };
 }
@@ -85,12 +115,14 @@ export const strings: Record<string, string> = {
     'ui:average': 'Learner average',
     'ui:averagelabel': 'Average progress of the learners: {$a} %',
     'ui:badgeawarded': 'Awarded to {$a} learners',
+    'ui:badgeawardedone': 'Awarded to 1 learner',
     'ui:badgeearned': 'Earned',
     'ui:badgeearnedon': 'Earned on {$a}',
     'ui:badgelocked': 'Not earned yet',
     'ui:badges': 'Course badges',
     'ui:badgesall': 'See all the badges of the course',
     'ui:completed': 'Completed',
+    'ui:completionerror': 'Your progress could not be saved. Try again.',
     'ui:completionrate': 'Completed by {$a} % of learners',
     'ui:continue': 'Continue',
     'ui:currentstep': 'Current step',
@@ -103,6 +135,13 @@ export const strings: Record<string, string> = {
     'ui:focusprevious': 'Previous',
     'ui:layoutgrid': 'Grid',
     'ui:layoutpath': 'Path',
+    'ui:partcompletionrate': '{$a} % of learners',
+    'ui:partcount': '1 part',
+    'ui:partscount': '{$a} parts',
+    'ui:partslabel': 'Parts of the step',
+    'ui:resumepart': '{$a->step} › {$a->part}',
+    'ui:markdone': 'Mark as done',
+    'ui:marktodo': 'Mark as not done',
     'ui:nextstep': 'Complete a step to unlock the next one.',
     'ui:noactivities': 'No activities yet.',
     'ui:openactivity': 'Open the activity',
@@ -120,6 +159,8 @@ export const strings: Record<string, string> = {
     'ui:stepcompletion': 'Completion of {$a->name}: {$a->percentage} %',
     'ui:stepof': 'Step {$a}',
     'ui:steps': '{$a} steps',
+    'ui:stepsone': '1 step',
+    'ui:studentsenrolledone': '1 learner enrolled',
     'ui:studentsenrolled': '{$a} learners enrolled',
     'ui:teacherinsights': 'Learner progress',
     'ui:todo': 'To do',
@@ -137,6 +178,7 @@ export function makeProps(overrides: Partial<PathwayProps> = {}): PathwayProps {
         courseid: 2,
         coursename: 'Introduction to data science',
         layout: 'path',
+        subsections: 'groups',
         focusmode: true,
         learner: true,
         progress: {completed: 2, total: 6, percentage: 33},
@@ -149,8 +191,10 @@ export function makeProps(overrides: Partial<PathwayProps> = {}): PathwayProps {
             url: '/mod/page/view.php?id=20',
             stepname: 'Step 2',
             stepnumber: 2,
+            partname: null,
             duration: null,
         },
+        general: null,
         steps: [
             makeStep(1, {status: 'done', completed: 2, percentage: 100}),
             makeStep(2, {status: 'current', activities: [makeActivity(20, {next: true}), makeActivity(21)]}),
@@ -175,6 +219,9 @@ export function makeProps(overrides: Partial<PathwayProps> = {}): PathwayProps {
             accentring: '#D9D7F4',
             accentlight: '#A9A4E6',
             bannercolor: '#16181D',
+            bannerpanel: '#292B2F',
+            bannerlight: '#A9A4E6',
+            bannermuted: '#C9CCD4',
             bannerurl: null,
             bannerheight: 'normal',
             bannerposition: 'center',

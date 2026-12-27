@@ -255,8 +255,7 @@ final class badge_manager_test extends \advanced_testcase {
         $this->assertNotNull($exported[0]['dateissued']);
         $this->assertStringContainsString('/badges/badge.php', $exported[0]['url']);
         $this->assertFalse($exported[2]['issued']);
-        $this->assertSame(1, $exported[0]['issuedcount']);
-        $this->assertSame(0, $exported[2]['issuedcount']);
+        $this->assertNull($exported[0]['issuedcount'], 'The number of awards is only given with the statistics');
     }
 
     /**
@@ -343,5 +342,132 @@ final class badge_manager_test extends \advanced_testcase {
 
         delete_course($course, false);
         $this->assertEquals(0, $DB->count_records('format_waypoint_badges', ['courseid' => $course->id]));
+    }
+
+    /**
+     * Prohibits the badge capabilities to the editing teachers of a course.
+     *
+     * @param int $courseid the course id
+     */
+    protected function prohibit_badges(int $courseid): void {
+        global $DB;
+        $roleid = $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+        assign_capability('moodle/badges:createbadge', CAP_PROHIBIT, $roleid, \core\context\course::instance($courseid), true);
+    }
+
+    /**
+     * The users who cannot manage badges cannot create or change them through the course and step settings.
+     */
+    public function test_badge_options_need_the_badge_capabilities(): void {
+        global $DB;
+        [$course] = $this->create_course(['badgesenabled' => 0]);
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->prohibit_badges($course->id);
+        $this->setUser($teacher);
+        $this->assertFalse(badge_manager::can_configure($course->id));
+
+        update_course((object)[
+            'id' => $course->id,
+            'badgesenabled' => 1,
+            'stepbadges' => 1,
+            'badgefinishername' => 'Mine',
+            'layout' => 'grid',
+        ]);
+        $section = get_fast_modinfo($course)->get_section_info(1);
+        course_update_section($course, $section, ['stepbadge' => 1, 'estimatedduration' => 15]);
+
+        $format = course_get_format($course->id);
+        $options = $format->get_format_options();
+        $this->assertEquals(0, $options['badgesenabled']);
+        $this->assertEquals(0, $options['stepbadges']);
+        $this->assertSame('', $options['badgefinishername']);
+        $this->assertSame('grid', $options['layout'], 'The other options are saved');
+        $sectionoptions = $format->get_format_options($section);
+        $this->assertEquals(0, $sectionoptions['stepbadge']);
+        $this->assertEquals(15, $sectionoptions['estimatedduration']);
+        $this->assertSame(0, $DB->count_records('badge', ['courseid' => $course->id]));
+
+        // The forms do not offer the options either.
+        $this->assertSame('hidden', $format->course_format_options(true)['badgesenabled']['element_type']);
+        $this->assertSame('hidden', $format->section_format_options(true)['stepbadge']['element_type']);
+    }
+
+    /**
+     * Saving the settings without the badge capabilities keeps the badges chosen by someone else.
+     */
+    public function test_badges_survive_a_save_without_the_capabilities(): void {
+        [$course] = $this->create_course();
+        course_get_format($course)->update_course_format_options(['badgefinishername' => 'Champion']);
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->prohibit_badges($course->id);
+        $this->setUser($teacher);
+
+        update_course((object)['id' => $course->id, 'badgesenabled' => 0, 'badgefinishername' => '']);
+        $badge = new badge($this->get_mapping($course->id, 'finisher')->badgeid);
+        $this->assertTrue($badge->is_active());
+        $this->assertSame('Champion', $badge->name);
+    }
+
+    /**
+     * Course creators choose the badges of their new course, before they are enrolled in it.
+     */
+    public function test_course_creators_choose_the_badges(): void {
+        $generator = $this->getDataGenerator();
+        $creator = $generator->create_user();
+        $generator->role_assign('coursecreator', $creator->id, \core\context\system::instance()->id);
+        $this->setUser($creator);
+        $course = create_course((object)[
+            'fullname' => 'New',
+            'shortname' => 'new',
+            'category' => $generator->create_category()->id,
+            'format' => 'waypoint',
+            'badgesenabled' => 0,
+        ]);
+        $this->assertEquals(0, course_get_format($course)->get_format_options()['badgesenabled']);
+    }
+
+    /**
+     * Leaving the format disables the badges without any other action, coming back enables them again.
+     */
+    public function test_leaving_the_format_disables_the_badges(): void {
+        [$course] = $this->create_course();
+        (new badge_manager($course->id))->sync();
+
+        update_course((object)['id' => $course->id, 'format' => 'topics']);
+        foreach (badge_manager::COURSE_TYPES as $type) {
+            $this->assertFalse((new badge($this->get_mapping($course->id, $type)->badgeid))->is_active());
+        }
+
+        update_course((object)['id' => $course->id, 'format' => 'waypoint']);
+        foreach (badge_manager::COURSE_TYPES as $type) {
+            $this->assertTrue((new badge($this->get_mapping($course->id, $type)->badgeid))->is_active());
+        }
+    }
+
+    /**
+     * Badge names are stored as plain text.
+     */
+    public function test_badge_names_are_plain_text(): void {
+        [$course] = $this->create_course(['stepbadges' => 1]);
+        $section = get_fast_modinfo($course)->get_section_info(1);
+        course_update_section($course, $section, ['name' => 'Research & development', 'stepbadge' => 1]);
+        $badge = new badge($this->get_mapping($course->id, 'step', (int)$section->id)->badgeid);
+        $this->assertSame('Step completed: Research & development', $badge->name);
+    }
+
+    /**
+     * Renaming a step leaves the badges to the background task.
+     */
+    public function test_renaming_a_step_updates_its_badge_in_background(): void {
+        [$course] = $this->create_course(['stepbadges' => 1]);
+        $section = get_fast_modinfo($course)->get_section_info(1);
+        course_update_section($course, $section, ['name' => 'Before', 'stepbadge' => 1]);
+        $badgeid = $this->get_mapping($course->id, 'step', (int)$section->id)->badgeid;
+        $this->assertSame('Step completed: Before', (new badge($badgeid))->name);
+
+        course_update_section($course, get_fast_modinfo($course)->get_section_info(1), ['name' => 'After']);
+        $this->assertSame('Step completed: Before', (new badge($badgeid))->name);
+        $this->runAdhocTasks(sync_badges::class);
+        $this->assertSame('Step completed: After', (new badge($badgeid))->name);
     }
 }

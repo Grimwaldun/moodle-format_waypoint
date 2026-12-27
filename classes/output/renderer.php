@@ -20,6 +20,7 @@ use core_courseformat\output\section_renderer;
 use core\navigation\output\more_menu;
 use format_waypoint\local\branding;
 use format_waypoint\local\hook_callbacks;
+use format_waypoint\local\structure;
 use format_waypoint\output\courseformat\content;
 
 /**
@@ -47,10 +48,11 @@ class renderer extends section_renderer {
                 $widget->get_template_name($this),
                 $widget->export_for_template($this),
             );
+            $branding = new branding($format);
             return $this->render_from_template('format_waypoint/editingheader', [
-                'cssvariables' => (new branding($format))->get_css_variables(),
-                'branding' => (new branding($format))->export(),
-                'coursename' => format_string($format->get_course()->fullname),
+                'cssvariables' => $branding->get_css_variables(),
+                'branding' => $branding->export(),
+                'coursename' => structure::plain_text(format_string($format->get_course()->fullname)),
             ]) . $editor;
         }
 

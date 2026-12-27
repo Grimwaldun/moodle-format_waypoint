@@ -26,6 +26,20 @@ import type {PathwayProps} from '../common/types';
 import Icon from './Icon';
 import ProgressRing from './ProgressRing';
 
+/**
+ * Where the next activity is: its step, and its part when it is in a subsection.
+ *
+ * @param resume the next activity
+ * @param t the translator
+ * @returns the text
+ */
+export function resumeMeta(resume: NonNullable<PathwayProps['resume']>, t: ReturnType<typeof useStrings>): string {
+    const step = resume.stepname === t('ui:stepof', resume.stepnumber)
+        ? resume.stepname
+        : t('ui:resumetitle', {number: resume.stepnumber, name: resume.stepname});
+    return resume.partname ? t('ui:resumepart', {step, part: resume.partname}) : step;
+}
+
 type HeroProps = Pick<PathwayProps, 'coursename' | 'learner' | 'progress' | 'remaining' | 'resume' | 'stats' | 'steps'>;
 
 /**
@@ -39,7 +53,7 @@ export default function Hero({coursename, learner, progress, remaining, resume, 
     return (
         <section className="waypoint-hero" aria-labelledby="waypoint-hero-title" data-region="waypoint-hero">
             <div className="waypoint-hero-main">
-                <p className="waypoint-hero-kicker">{t('ui:steps', steps.length)}</p>
+                <p className="waypoint-hero-kicker">{steps.length === 1 ? t('ui:stepsone') : t('ui:steps', steps.length)}</p>
                 <h1 id="waypoint-hero-title" className="waypoint-hero-title">{coursename}</h1>
                 {resume && (
                     <div className="waypoint-resume" data-region="waypoint-resume">
@@ -48,9 +62,7 @@ export default function Hero({coursename, learner, progress, remaining, resume, 
                             <span className="waypoint-resume-label">{t('ui:resume')}</span>
                             <span className="waypoint-resume-name">{resume.name}</span>
                             <span className="waypoint-resume-meta">
-                                {resume.stepname === t('ui:stepof', resume.stepnumber)
-                                    ? resume.stepname
-                                    : t('ui:resumetitle', {number: resume.stepnumber, name: resume.stepname})}
+                                {resumeMeta(resume, t)}
                             </span>
                         </div>
                         <a className="waypoint-resume-button" href={resume.url} data-action="waypoint-resume">
@@ -75,7 +87,11 @@ export default function Hero({coursename, learner, progress, remaining, resume, 
                         caption={t('ui:completed')}
                     />
                 )}
-                {overview && <p className="waypoint-hero-remaining">{t('ui:studentsenrolled', stats.students)}</p>}
+                {overview && (
+                    <p className="waypoint-hero-remaining">
+                        {stats.students === 1 ? t('ui:studentsenrolledone') : t('ui:studentsenrolled', stats.students)}
+                    </p>
+                )}
                 {!overview && remaining && <p className="waypoint-hero-remaining">{t('ui:remaining', remaining)}</p>}
             </div>
         </section>

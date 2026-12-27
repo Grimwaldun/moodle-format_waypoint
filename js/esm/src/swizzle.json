@@ -1,8 +1,4 @@
 {
-  "Pathway": {
-    "eject": "risky",
-    "wrap": "safe"
-  },
   "components/ActivityList": {
     "eject": "safe",
     "wrap": "safe"
@@ -15,7 +11,15 @@
     "eject": "safe",
     "wrap": "safe"
   },
+  "components/CompletionButton": {
+    "eject": "risky",
+    "wrap": "safe"
+  },
   "components/CurrentStep": {
+    "eject": "safe",
+    "wrap": "safe"
+  },
+  "components/ErrorBoundary": {
     "eject": "safe",
     "wrap": "safe"
   },
@@ -23,11 +27,23 @@
     "eject": "risky",
     "wrap": "safe"
   },
+  "components/FormattedContent": {
+    "eject": "risky",
+    "wrap": "safe"
+  },
+  "components/GeneralSection": {
+    "eject": "safe",
+    "wrap": "safe"
+  },
   "components/Hero": {
     "eject": "safe",
     "wrap": "safe"
   },
   "components/Icon": {
+    "eject": "safe",
+    "wrap": "safe"
+  },
+  "components/PartPath": {
     "eject": "safe",
     "wrap": "safe"
   },
@@ -45,6 +61,10 @@
   },
   "components/TeacherInsights": {
     "eject": "safe",
+    "wrap": "safe"
+  },
+  "Pathway": {
+    "eject": "risky",
     "wrap": "safe"
   }
 }

@@ -54,6 +54,15 @@ class format_waypoint extends core_courseformat\base {
     /** @var string Layout where steps are drawn as a grid of cards. */
     public const LAYOUT_GRID = 'grid';
 
+    /** @var string Subsections are merged into their step. */
+    public const SUBSECTIONS_MERGED = 'merged';
+
+    /** @var string Subsections are shown as groups of activities inside their step. */
+    public const SUBSECTIONS_GROUPS = 'groups';
+
+    /** @var string Subsections are shown as the milestones of a small path inside their step. */
+    public const SUBSECTIONS_STEPS = 'steps';
+
     #[\Override]
     public function uses_sections() {
         return true;
@@ -198,6 +207,8 @@ class format_waypoint extends core_courseformat\base {
             $options['badge' . $type . 'name'] = ['default' => '', 'type' => PARAM_TEXT];
         }
         $options['stepbadges'] = ['default' => 0, 'type' => PARAM_BOOL];
+        $options['partbadges'] = ['default' => 0, 'type' => PARAM_BOOL];
+        $options['subsectiondisplay'] = ['default' => self::SUBSECTIONS_GROUPS, 'type' => PARAM_ALPHA];
 
         if (!$foreditform) {
             return $options;
@@ -222,6 +233,17 @@ class format_waypoint extends core_courseformat\base {
                 'element_type' => 'advcheckbox',
                 'help' => 'focusmode',
             ],
+        ];
+
+        $edit['subsectiondisplay'] = [
+            'label' => new lang_string('subsectiondisplay', 'format_waypoint'),
+            'element_type' => 'select',
+            'element_attributes' => [[
+                self::SUBSECTIONS_GROUPS => new lang_string('subsectiondisplaygroups', 'format_waypoint'),
+                self::SUBSECTIONS_STEPS => new lang_string('subsectiondisplaysteps', 'format_waypoint'),
+                self::SUBSECTIONS_MERGED => new lang_string('subsectiondisplaymerged', 'format_waypoint'),
+            ]],
+            'help' => 'subsectiondisplay',
         ];
 
         if (branding::customisation_allowed()) {
@@ -262,7 +284,7 @@ class format_waypoint extends core_courseformat\base {
             ]],
         ];
 
-        if (badge_manager::badges_available()) {
+        if ($this->can_choose_badges()) {
             $edit['badgesenabled'] = [
                 'label' => new lang_string('badgesenabled', 'format_waypoint'),
                 'element_type' => 'advcheckbox',
@@ -292,11 +314,14 @@ class format_waypoint extends core_courseformat\base {
                 'element_type' => 'advcheckbox',
                 'help' => 'stepbadges',
             ];
+            $edit['partbadges'] = [
+                'label' => new lang_string('partbadges', 'format_waypoint'),
+                'element_type' => 'advcheckbox',
+                'help' => 'partbadges',
+            ];
         } else {
-            foreach (array_keys($options) as $name) {
-                if (str_starts_with($name, 'badge') || $name === 'stepbadges') {
-                    $edit[$name] = ['label' => '', 'element_type' => 'hidden'];
-                }
+            foreach (badge_manager::get_option_names() as $name) {
+                $edit[$name] = ['label' => '', 'element_type' => 'hidden'];
             }
         }
 
@@ -312,8 +337,9 @@ class format_waypoint extends core_courseformat\base {
     #[\Override]
     public function section_format_options($foreditform = false) {
         $options = [
-            'estimatedduration' => ['default' => 0, 'type' => PARAM_INT],
-            'stepbadge' => ['default' => 0, 'type' => PARAM_BOOL],
+            // Cached with the course structure, so that showing the path does not read the options of each section.
+            'estimatedduration' => ['default' => 0, 'type' => PARAM_INT, 'cache' => true],
+            'stepbadge' => ['default' => 0, 'type' => PARAM_BOOL, 'cache' => true],
         ];
         if (!$foreditform) {
             return $options;
@@ -327,7 +353,7 @@ class format_waypoint extends core_courseformat\base {
             ],
             'stepbadge' => ['label' => '', 'element_type' => 'hidden'],
         ];
-        if (badge_manager::badges_available()) {
+        if ($this->can_choose_badges()) {
             $edit['stepbadge'] = [
                 'label' => new lang_string('stepbadge', 'format_waypoint'),
                 'element_type' => 'advcheckbox',
@@ -335,6 +361,17 @@ class format_waypoint extends core_courseformat\base {
             ];
         }
         return array_merge_recursive($options, $edit);
+    }
+
+    /**
+     * Whether the badge options are offered to the current user.
+     *
+     * The category of a course that does not exist yet is unknown here: the options are then checked when they are saved.
+     *
+     * @return bool
+     */
+    protected function can_choose_badges(): bool {
+        return badge_manager::badges_available() && (!$this->courseid || badge_manager::can_configure($this->courseid));
     }
 
     /**
@@ -385,7 +422,7 @@ class format_waypoint extends core_courseformat\base {
             $this->move_element_after($mform, $elements, self::BANNER_FIELD, 'bannercolor');
         }
 
-        if ($this->courseid && badge_manager::badges_available()) {
+        if ($this->courseid && $this->can_choose_badges()) {
             require_once($CFG->libdir . '/badgeslib.php');
             $url = new moodle_url('/badges/index.php', ['type' => BADGE_TYPE_COURSE, 'id' => $this->courseid]);
             $elements[] = $mform->addElement(
@@ -394,7 +431,7 @@ class format_waypoint extends core_courseformat\base {
                 '',
                 html_writer::link($url, get_string('managecoursebadges', 'format_waypoint')),
             );
-            $this->move_element_after($mform, $elements, 'waypointmanagebadges', 'stepbadges');
+            $this->move_element_after($mform, $elements, 'waypointmanagebadges', 'partbadges');
         }
 
         return $elements;
@@ -482,10 +519,19 @@ class format_waypoint extends core_courseformat\base {
             }
         }
 
+        // Badges are created and enabled from these options, so they need the capabilities of the core badge pages.
+        if ($this->courseid && !badge_manager::can_configure($this->courseid)) {
+            $data = array_diff_key($data, array_flip(badge_manager::get_option_names()));
+        }
+
         foreach (['accentcolor', 'bannercolor'] as $field) {
             if (array_key_exists($field, $data)) {
                 $data[$field] = branding::normalise_colour((string)$data[$field]) ?? '';
             }
+        }
+        $displays = [self::SUBSECTIONS_MERGED, self::SUBSECTIONS_GROUPS, self::SUBSECTIONS_STEPS];
+        if (array_key_exists('subsectiondisplay', $data) && !in_array($data['subsectiondisplay'], $displays, true)) {
+            $data['subsectiondisplay'] = self::SUBSECTIONS_GROUPS;
         }
         if (array_key_exists('layout', $data) && !in_array($data['layout'], [self::LAYOUT_PATH, self::LAYOUT_GRID], true)) {
             $data['layout'] = self::LAYOUT_PATH;
@@ -522,8 +568,15 @@ class format_waypoint extends core_courseformat\base {
         if (array_key_exists('estimatedduration', $data)) {
             $data['estimatedduration'] = max(0, (int)$data['estimatedduration']);
         }
+        if ($this->courseid && array_key_exists('stepbadge', $data) && !badge_manager::can_configure($this->courseid)) {
+            unset($data['stepbadge']);
+        }
+        $id = $data['id'] ?? null;
+        $before = $id && $this->courseid ? $this->get_format_options((object)['id' => $id])['stepbadge'] : 0;
         $changed = parent::update_section_format_options($data);
-        if ($this->courseid) {
+        // Only choosing or removing the badge of the step is applied at once. The other changes, such as a new name,
+        // are handled by the task queued when the section is updated.
+        if ($this->courseid && array_key_exists('stepbadge', $data) && (bool)$data['stepbadge'] !== (bool)$before) {
             (new badge_manager($this->courseid))->sync($this);
         }
         return $changed;
